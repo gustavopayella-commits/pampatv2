@@ -1,3 +1,4 @@
+YAML
 
 name: PampaTV Android APK
 
@@ -53,8 +54,27 @@ jobs:
           }
           EOF
 
+      - name: Configurar backend PampaTV
+        working-directory: src/frontend
+        run: |
+          cat > env.json <<'EOF'
+          {
+            "backend_host": "https://icp-api.io",
+            "backend_canister_id": "lbic4-dyaaa-aaaap-qvcsa-cai",
+            "project_id": "01a22ca1-02ca-758f-9666-f596fa761cf2",
+            "ii_derivation_origin": "https://pampatv-cut.caffeine.xyz",
+            "storage_gateway_url": "https://blob.caffeine.ai"
+          }
+          EOF
+
       - name: Compilar web
         run: pnpm --dir src/frontend build
+
+      - name: Copiar configuracion al APK
+        working-directory: src/frontend
+        run: |
+          cp env.json dist/env.json
+          test -s dist/env.json
 
       - name: Crear proyecto Android
         working-directory: src/frontend
