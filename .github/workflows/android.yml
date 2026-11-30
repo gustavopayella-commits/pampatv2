@@ -35,6 +35,24 @@ jobs:
           pnpm --dir src/frontend add @capacitor/core@^7 @capacitor/android@^7
           pnpm --dir src/frontend add -D @capacitor/cli@^7
 
+      - name: Preparar configuracion JSON
+        working-directory: src/frontend
+        run: |
+          rm -f capacitor.config.ts
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.pampatv.app",
+            "appName": "PampaTV",
+            "webDir": "dist",
+            "server": {
+              "androidScheme": "https"
+            },
+            "android": {
+              "allowMixedContent": true
+            }
+          }
+          EOF
+
       - name: Compilar web
         run: pnpm --dir src/frontend build
 
@@ -54,7 +72,9 @@ jobs:
 
       - name: Compilar APK
         working-directory: src/frontend/android
-        run: gradle --no-daemon assembleDebug
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
       - name: Guardar APK
         uses: actions/upload-artifact@v4
