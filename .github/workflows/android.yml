@@ -1,0 +1,56 @@
+
+name: PampaTV Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main", "master" ]
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar codigo
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Configurar pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.1
+
+      - name: Instalar dependencias
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Compilar web
+        run: pnpm --dir src/frontend build
+
+      - name: Crear proyecto Android y sincronizar
+        working-directory: src/frontend
+        run: |
+          pnpm exec cap add android
+          pnpm exec cap sync android
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Compilar APK debug
+        working-directory: src/frontend/android
+        run: gradle --no-daemon assembleDebug
+
+      - name: Guardar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PampaTV-debug-apk
+          path: src/frontend/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
