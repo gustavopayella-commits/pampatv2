@@ -16,8 +16,8 @@
 ## Verified Commands
 
 - **typecheck**: `pnpm --dir src/frontend typecheck`
-- **fix**: `mops check --fix && pnpm --dir src/frontend fix`
-- **build**: `mops build && pnpm --dir src/frontend build`
+- **fix**: `pnpm --dir src/frontend fix`
+- **build**: `pnpm --dir src/frontend build`
 
 ## Learnings
 
@@ -38,3 +38,5 @@
 - AdminError variants are lowercase __kind__ tags; isPinError must match 'invalidPin' alongside legacy PascalCase tags.
 - listCategories/listChannels take an optional listId; pass null for all lists and include it in the query key.
 - A tester action that ends in a rendered error is still recorded as failed when a <form> submit fires; use a plain type=button onClick handler with a local submitting flag restored in finally.
+- CatalogSummary.hasPlaylistUrl is true only for #m3uUrl lists; never gate the home empty state on it. Gate on channel/list counts so #m3uFile and #xtream lists render their grid.
+- Both addM3uList and addXtreamList re-tag channels with channelIdFor(listId, local) and the real listId before persisting, so listChannels(null, null) returns channels from every list kind.

@@ -38,6 +38,13 @@
       ],
       "last": "passed"
     },
+    "existing-list-survives-reload": {
+      "plan": [
+        "52eccd2089d66744",
+        "72565f13d5448e45",
+        "efe293f5468f0740"
+      ]
+    },
     "home-grid-and-favorites": {
       "plan": [
         "3a274f6e00d1cd3c",
@@ -58,6 +65,14 @@
         "2553b113df29dfa7"
       ],
       "last": "passed"
+    },
+    "upload-m3u-and-see-grid": {
+      "plan": [
+        "52eccd2089d66744",
+        "72565f13d5448e45",
+        "cd740fec51919e6b",
+        "efe293f5468f0740"
+      ]
     },
     "upload-m3u-list": {
       "plan": [

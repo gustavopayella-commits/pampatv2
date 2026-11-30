@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "spec": {
+    "id": "upload-m3u-and-see-grid",
+    "kind": "interactive",
+    "goal": "Upload an M3U file list and see its channels in the home channel grid",
+    "requirementIndexes": [
+      0,
+      1
+    ],
+    "acceptanceCriteriaIndexes": [
+      0,
+      1
+    ],
+    "steps": [
+      "Open the Administración page",
+      "Enter the admin PIN 1234 and press Entrar",
+      "Upload fixtures/lista.txt to the M3U file input with the list name Lista de prueba and press Subir lista",
+      "Open the Inicio page"
+    ],
+    "checks": [
+      {
+        "afterStep": 0,
+        "expectText": "Acceso de administrador"
+      },
+      {
+        "afterStep": 1,
+        "expectText": "Subir lista M3U"
+      },
+      {
+        "afterStep": 2,
+        "expectText": "Lista de prueba"
+      },
+      {
+        "afterStep": 3,
+        "expectText": "Canal Uno"
+      },
+      {
+        "afterStep": 3,
+        "expectText": "Canal Dos"
+      },
+      {
+        "afterStep": 3,
+        "expectNoText": "Aún no hay canales"
+      }
+    ],
+    "fixtures": [
+      {
+        "kind": "txt",
+        "name": "lista.txt",
+        "text": "#EXTM3U\n#EXTINF:-1 tvg-id=\"uno\" group-title=\"Noticias\",Canal Uno\nhttps://example.com/uno.m3u8\n#EXTINF:-1 tvg-id=\"dos\" group-title=\"Noticias\",Canal Dos\nhttps://example.com/dos.m3u8\n"
+      }
+    ]
+  }
+}

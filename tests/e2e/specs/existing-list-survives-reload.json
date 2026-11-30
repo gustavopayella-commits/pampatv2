@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "spec": {
+    "id": "existing-list-survives-reload",
+    "kind": "interactive",
+    "goal": "An already-loaded list still shows its channels in the grid after a reload",
+    "requirementIndexes": [
+      0,
+      1
+    ],
+    "acceptanceCriteriaIndexes": [
+      0
+    ],
+    "steps": [
+      "Reload the page",
+      "Open the Inicio page"
+    ],
+    "checks": [
+      {
+        "afterStep": 0,
+        "expectText": "pampaTv"
+      },
+      {
+        "afterStep": 1,
+        "expectText": "Canal Uno"
+      },
+      {
+        "afterStep": 1,
+        "expectText": "Canal Dos"
+      }
+    ]
+  }
+}

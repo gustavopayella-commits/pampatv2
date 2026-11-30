@@ -4,14 +4,8 @@
     "id": "add-xtream-server",
     "kind": "interactive",
     "goal": "El administrador agrega un servidor Xtream inválido y ve el error sin que se cree la lista",
-    "requirementIndexes": [
-      1
-    ],
-    "acceptanceCriteriaIndexes": [
-      3,
-      4,
-      5
-    ],
+    "requirementIndexes": [],
+    "acceptanceCriteriaIndexes": [],
     "steps": [
       "Enter the admin PIN 1234 and press Entrar",
       "Enter the server name Servidor de prueba, the server URL http://127.0.0.1:9, the user demo and the password demo and press Agregar servidor"

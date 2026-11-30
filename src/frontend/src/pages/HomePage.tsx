@@ -51,9 +51,12 @@ export default function HomePage() {
         favoriteSet.has(channel.id.toString()),
       );
     }
-    return allChannels.filter(
+    const matchesCategory = allChannels.filter(
       (channel) => channel.categoryId.toString() === activeKey,
     );
+    // A category key that no longer exists falls back to showing all channels
+    // instead of an empty category state.
+    return matchesCategory.length > 0 ? matchesCategory : allChannels;
   }, [activeKey, allChannels, favoriteSet]);
 
   const activeLabel =
@@ -62,12 +65,12 @@ export default function HomePage() {
   const isLoading =
     summary.isLoading || categories.isLoading || channels.isLoading;
   const isError = summary.isError || categories.isError || channels.isError;
-  const isEmptyCatalog =
-    !isLoading &&
-    !isError &&
-    (summary.data?.hasPlaylistUrl === false ||
-      (summary.data?.channelCount ?? 0n) === 0n ||
-      allChannels.length === 0);
+  // The catalog is empty only when there are genuinely no channels and no
+  // lists. `hasPlaylistUrl` is true only for #m3uUrl lists, so it must not
+  // decide emptiness for #m3uFile uploads or #xtream servers.
+  const hasChannels = allChannels.length > 0;
+  const hasLists = (summary.data?.listCount ?? 0n) > 0n;
+  const isEmptyCatalog = !isLoading && !isError && !hasChannels && !hasLists;
 
   const sidebar = (
     <CategorySidebar

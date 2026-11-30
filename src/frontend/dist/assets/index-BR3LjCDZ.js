@@ -42282,7 +42282,8 @@ function HomePage() {
 	const visibleChannels = (0, import_react.useMemo)(() => {
 		if (activeKey === "all") return allChannels;
 		if (activeKey === "favorites") return allChannels.filter((channel) => favoriteSet.has(channel.id.toString()));
-		return allChannels.filter((channel) => channel.categoryId.toString() === activeKey);
+		const matchesCategory = allChannels.filter((channel) => channel.categoryId.toString() === activeKey);
+		return matchesCategory.length > 0 ? matchesCategory : allChannels;
 	}, [
 		activeKey,
 		allChannels,
@@ -42291,7 +42292,9 @@ function HomePage() {
 	const activeLabel = entries.find((entry) => entry.key === activeKey)?.label ?? "Todos";
 	const isLoading = summary.isLoading || categories.isLoading || channels.isLoading;
 	const isError = summary.isError || categories.isError || channels.isError;
-	const isEmptyCatalog = !isLoading && !isError && (summary.data?.hasPlaylistUrl === false || (summary.data?.channelCount ?? 0n) === 0n || allChannels.length === 0);
+	const hasChannels = allChannels.length > 0;
+	const hasLists = (summary.data?.listCount ?? 0n) > 0n;
+	const isEmptyCatalog = !isLoading && !isError && !hasChannels && !hasLists;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Layout, {
 		sidebar: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CategorySidebar, {
 			entries,
