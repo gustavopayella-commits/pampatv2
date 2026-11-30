@@ -1,0 +1,132 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-11-30T14:07:39.435Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"Servidor de prueba\" into textbox \"Nombre de la lista\" in \"Servidor Xtream\"",
+        "target": {
+          "role": "textbox",
+          "name": "Nombre de la lista",
+          "placeholder": "Mi servidor Xtream",
+          "within": "Servidor Xtream"
+        },
+        "value": "Servidor de prueba"
+      },
+      {
+        "name": "type",
+        "summary": "type \"http://127.0.0.1:9\" into textbox \"URL del servidor\" in \"Servidor Xtream\"",
+        "target": {
+          "role": "textbox",
+          "name": "URL del servidor",
+          "placeholder": "http://servidor.com:8080",
+          "within": "Servidor Xtream"
+        },
+        "value": "http://127.0.0.1:9"
+      },
+      {
+        "name": "type",
+        "summary": "type \"demo\" into textbox \"Usuario\" in \"Servidor Xtream\"",
+        "target": {
+          "role": "textbox",
+          "name": "Usuario",
+          "within": "Servidor Xtream"
+        },
+        "value": "demo"
+      },
+      {
+        "name": "type",
+        "summary": "type \"demo\" into textbox \"Contraseña\" in \"Servidor Xtream\"",
+        "target": {
+          "role": "textbox",
+          "name": "Contraseña",
+          "inputPurpose": "password",
+          "within": "Servidor Xtream"
+        },
+        "value": "demo"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Agregar servidor\" in \"Servidor Xtream\"",
+        "target": {
+          "role": "button",
+          "name": "Agregar servidor",
+          "within": "Servidor Xtream"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "add-xtream-server.e2e.ts::add-xtream-server",
+      "targetId": "web",
+      "instructionDigest": "fb64baab09b36848f6c230a8cf2044cb0b339d2e6daf9b1e28de738c2d2cc01e",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "caffeine-inference.chat",
+      "model": "deepseek-v4.1-flash"
+    },
+    "summary": "Filled Nombre de la lista = \"Servidor de prueba\", URL = http://127.0.0.1:9, Usuario = demo, Contraseña = demo and pressed Agregar servidor. The button showed \"Agregando servidor…\" then returned to \"Agregar servidor\" with the status \"No se pudo conectar con el servidor Xtream.\" (expected, since the …",
+    "startPath": "/admin",
+    "endPath": "/admin",
+    "endAnchors": [
+      {
+        "role": "status",
+        "name": "No se pudo conectar con el servidor Xtream."
+      },
+      {
+        "role": "textbox",
+        "name": "Nombre de la lista",
+        "placeholder": "Mi servidor Xtream",
+        "value": "Servidor de prueba"
+      },
+      {
+        "role": "textbox",
+        "name": "URL del servidor",
+        "placeholder": "http://servidor.com:8080",
+        "value": "http://127.0.0.1:9"
+      },
+      {
+        "role": "textbox",
+        "name": "Usuario",
+        "value": "demo"
+      },
+      {
+        "text": "No se pudo conectar con el servidor Xtream."
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "textbox",
+        "name": "Nombre de la lista",
+        "placeholder": "Mi servidor Xtream"
+      },
+      {
+        "role": "textbox",
+        "name": "URL del servidor",
+        "placeholder": "http://servidor.com:8080"
+      },
+      {
+        "role": "textbox",
+        "name": "Usuario"
+      }
+    ],
+    "endWaitMs": 11428,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "403fcccf39e2650a7e389bda5a9246bfe8c725769a98b3a749be67a096c16423",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "aec5acc8a8d7ba14d388c35095196d67ae7ad7199ff1168a3230addcf190cf8d",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

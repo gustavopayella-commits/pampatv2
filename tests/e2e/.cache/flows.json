@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "flows": {
+    "add-xtream-server": {
+      "flowId": "add-xtream-server",
+      "specDigest": "1fec7564dd909af103aec653c01c395c27163923c92180bd43fe536d0957aec6",
+      "status": "recorded",
+      "recordedAt": "2026-11-30T14:07:47.289Z",
+      "recordedBy": "deepseek-v4.1-flash",
+      "entries": [
+        "0eb41ab883b8de0933127738931e83ea24b0f7b6f2af76f0eaf1cf94278b2010.json",
+        "4c8bb39eeab634157081c0079833f3fcaf8a9b3eaf994df67791b1390532dbe0.json"
+      ],
+      "ranAfter": [
+        "invalid-m3u-file",
+        "upload-m3u-list"
+      ],
+      "ranWith": [
+        "invalid-m3u-file",
+        "upload-m3u-list"
+      ]
+    },
+    "admin-pin-and-playlist": {
+      "flowId": "admin-pin-and-playlist",
+      "specDigest": "59fb1cfaba252ffe1febf1d43ba339bc41a00c22d17c1b87742856323c4b1938",
+      "status": "recorded",
+      "recordedAt": "2026-11-30T13:42:20.965Z",
+      "recordedBy": "deepseek-v4.1-flash",
+      "entries": [
+        "c9f3073802a164161f60cd367a818e5ae03acde2ff29ef467b602dd8136e252a.json",
+        "448fee3be0cdde85cb370141d525dd671fa002f67b9340a10b070ff6a3b4e139.json"
+      ],
+      "ranAfter": [
+        "home-grid-and-favorites"
+      ],
+      "ranWith": [
+        "home-grid-and-favorites"
+      ],
+      "passedTree": "984dd541027ccb290e41f6383961b5e79e40cfbb",
+      "visitedPaths": [
+        "/",
+        "/admin"
+      ]
+    },
+    "delete-list": {
+      "flowId": "delete-list",
+      "specDigest": "cc7b8ac73b48352edfccbd350dcd8936e84799abf272ff5e17c77c6360cbb31e",
+      "status": "recorded",
+      "recordedAt": "2026-11-30T14:03:21.864Z",
+      "recordedBy": "deepseek-v4.1-flash",
+      "entries": [
+        "346ab91ce89512e9ff9db506ae86396177c63d540437e6ac417b40aa2bb31b27.json",
+        "476d0b5808175ce7f1a210b9421f77a0410dbe59e9a8601f3b4fa19e5ae86358.json"
+      ],
+      "ranAfter": [
+        "add-xtream-server",
+        "invalid-m3u-file",
+        "upload-m3u-list"
+      ],
+      "ranWith": [
+        "add-xtream-server",
+        "invalid-m3u-file",
+        "upload-m3u-list"
+      ],
+      "passedTree": "984dd541027ccb290e41f6383961b5e79e40cfbb",
+      "visitedPaths": [
+        "/",
+        "/admin"
+      ]
+    },
+    "epg-no-guide-notice": {
+      "flowId": "epg-no-guide-notice",
+      "specDigest": "d7416a303d3e0ca6f6d9168c52c1b85743c600daf9de01764d3cd44a372b112b",
+      "status": "recorded",
+      "recordedAt": "2026-11-30T13:40:12.490Z",
+      "recordedBy": "deepseek-v4.1-flash",
+      "entries": [
+        "0c74730581de13954f45e00bb18dd0bbf3d4e082b459d2f9034d21b077e38a63.json"
+      ],
+      "ranAfter": [
+        "admin-pin-and-playlist",
+        "home-grid-and-favorites"
+      ],
+      "ranWith": [
+        "admin-pin-and-playlist",
+        "home-grid-and-favorites"
+      ],
+      "passedTree": "984dd541027ccb290e41f6383961b5e79e40cfbb",
+      "visitedPaths": [
+        "/",
+        "/guia"
+      ],
+      "readOnly": true
+    },
+    "home-grid-and-favorites": {
+      "flowId": "home-grid-and-favorites",
+      "specDigest": "0d822962fd2dd4be64a0fb3da2c517fe58e19cdc1dde8dc7330d791823494c74",
+      "status": "recorded",
+      "recordedAt": "2026-11-30T13:40:12.489Z",
+      "recordedBy": "deepseek-v4.1-flash",
+      "entries": [
+        "8fa9ee8dfe1ef2bf4abd85cffe17663fc3023a37c1458980e59b7b8094257b49.json"
+      ],
+      "ranAfter": [],
+      "ranWith": [],
+      "passedTree": "984dd541027ccb290e41f6383961b5e79e40cfbb",
+      "visitedPaths": [
+        "/"
+      ],
+      "readOnly": true
+    },
+    "invalid-m3u-file": {
+      "flowId": "invalid-m3u-file",
+      "specDigest": "5d22186de82e3ae33731a118090fff4b19ac09ba889a8c0fe4c9b47d3a3a639d",
+      "status": "recorded",
+      "recordedAt": "2026-11-30T14:03:21.863Z",
+      "recordedBy": "deepseek-v4.1-flash",
+      "entries": [
+        "746029a5164e565e69727f40ef38cb79fbd60cb834cb9fc6006195ceba435124.json",
+        "dd68fcb65be7087a727f41f891f78bc6133577d48aa148962ee61db01a628788.json",
+        "c92f8edc60883ede7dbb061deef9196faf57aa315f40eb7add49defd821e6155.json"
+      ],
+      "ranAfter": [
+        "upload-m3u-list"
+      ],
+      "ranWith": [
+        "upload-m3u-list"
+      ],
+      "passedTree": "984dd541027ccb290e41f6383961b5e79e40cfbb",
+      "visitedPaths": [
+        "/",
+        "/admin"
+      ]
+    },
+    "upload-m3u-list": {
+      "flowId": "upload-m3u-list",
+      "specDigest": "cd6c3383d12ce9a63c893763d06f273a4a9b35e6c6f08c0c95087a719fe28edd",
+      "status": "recorded",
+      "recordedAt": "2026-11-30T14:03:21.863Z",
+      "recordedBy": "deepseek-v4.1-flash",
+      "entries": [
+        "ac9c51ba6f051333993dc2c39f96f6456c4676b104f7c63fbdf59826d293695e.json",
+        "dc2d2a82323af4348dedfd2fd23320eeadcd593617354d1eadab542d2e5bc3ac.json",
+        "6b6e0ae1c893f07a845e6be0f43e8bcfb39e84ffa4f96c6663b18dfcd5d2670e.json"
+      ],
+      "ranAfter": [],
+      "ranWith": [],
+      "passedTree": "984dd541027ccb290e41f6383961b5e79e40cfbb",
+      "visitedPaths": [
+        "/",
+        "/admin"
+      ]
+    }
+  }
+}

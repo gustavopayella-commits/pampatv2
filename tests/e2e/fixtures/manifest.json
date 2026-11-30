@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "name": "invalido.txt",
+      "kind": "txt",
+      "bytes": 32,
+      "sha256": "b33aff832fb170d4e07aac3686c1d2faf5ea8b1a564b35580506a4e125f96f98",
+      "spec": {
+        "kind": "txt",
+        "name": "invalido.txt",
+        "text": "esto no es una lista de canales\n"
+      }
+    },
+    {
+      "name": "lista.txt",
+      "kind": "txt",
+      "bytes": 214,
+      "sha256": "6dc4ceb788c5c5fba0cfe2016083219bc8cb325420c8054babb9c244baaee672",
+      "spec": {
+        "kind": "txt",
+        "name": "lista.txt",
+        "text": "#EXTM3U\n#EXTINF:-1 tvg-id=\"canal-uno\" tvg-logo=\"\" group-title=\"Noticias\",Canal Uno\nhttp://example.com/uno.m3u8\n#EXTINF:-1 tvg-id=\"canal-dos\" tvg-logo=\"\" group-title=\"Noticias\",Canal Dos\nhttp://example.com/dos.m3u8\n"
+      }
+    }
+  ]
+}

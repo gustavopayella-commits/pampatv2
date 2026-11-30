@@ -1,0 +1,5 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="canal-uno" tvg-logo="" group-title="Noticias",Canal Uno
+http://example.com/uno.m3u8
+#EXTINF:-1 tvg-id="canal-dos" tvg-logo="" group-title="Noticias",Canal Dos
+http://example.com/dos.m3u8

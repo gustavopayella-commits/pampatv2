@@ -1,0 +1,107 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-11-30T13:42:14.918Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap link \"Administración\"",
+        "target": {
+          "role": "link",
+          "name": "Administración"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "admin-pin-and-playlist.e2e.ts::admin-pin-and-playlist",
+      "targetId": "web",
+      "instructionDigest": "242d689938f1461ab6be4eb1a7288d40658974fac367c91fea296d39d6761d2c",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "caffeine-inference.chat",
+      "model": "deepseek-v4.1-flash"
+    },
+    "summary": "Tapped \"Administración\" in the nav; the admin panel at /admin shows the \"Acceso de administrador\" region with a PIN field and an \"Entrar\" button.",
+    "startPath": "/",
+    "endPath": "/admin",
+    "endAnchors": [
+      {
+        "text": "Panel de administración"
+      },
+      {
+        "role": "heading",
+        "name": "Administración"
+      },
+      {
+        "role": "heading",
+        "name": "Acceso de administrador"
+      },
+      {
+        "text": "Solo el administrador puede modificar el catálogo compartido."
+      },
+      {
+        "text": "PIN de administración"
+      },
+      {
+        "role": "textbox",
+        "name": "PIN de administración",
+        "placeholder": "••••",
+        "inputPurpose": "password"
+      },
+      {
+        "text": "El PIN lo define el administrador de pampaTv."
+      },
+      {
+        "role": "button",
+        "name": "Entrar"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "Categorías"
+      },
+      {
+        "text": "Todos"
+      },
+      {
+        "text": "Favoritos"
+      },
+      {
+        "text": "Catálogo compartido"
+      },
+      {
+        "role": "heading",
+        "name": "Todos"
+      },
+      {
+        "role": "heading",
+        "name": "Aún no hay canales"
+      },
+      {
+        "text": "Abrí el panel de administración para cargar una lista M3U y empezar a ver los canales en pampaTv."
+      },
+      {
+        "role": "link",
+        "name": "Abrir administración"
+      }
+    ],
+    "endWaitMs": 10653,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "403fcccf39e2650a7e389bda5a9246bfe8c725769a98b3a749be67a096c16423",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "aec5acc8a8d7ba14d388c35095196d67ae7ad7199ff1168a3230addcf190cf8d",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

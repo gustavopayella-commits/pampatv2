@@ -1,0 +1,240 @@
+type Value = 
+ variant {
+   "bool": bool;
+   float: float64;
+   "int": int;
+   "nat": nat;
+   "null";
+   "text": text;
+ };
+type UserRole = 
+ variant {
+   admin;
+   guest;
+   user;
+ };
+type TransformationOutput = 
+ record {
+   body: blob;
+   headers: vec HttpHeader;
+   status: nat;
+ };
+type TransformationInput = 
+ record {
+   context: blob;
+   response: HttpRequestResult;
+ };
+type Timestamp = int;
+type Result__1 = 
+ variant {
+   err: Error;
+   ok;
+ };
+type Result = 
+ record {
+   hasMore: bool;
+   rows: vec vec Cell;
+ };
+type PlaylistConfig = 
+ record {
+   defaultReferrer: opt text;
+   defaultUserAgent: opt text;
+   guideUrl: opt text;
+   playlistName: text;
+   playlistUrl: text;
+ };
+type PinResult = 
+ variant {
+   err: AdminError;
+   ok;
+ };
+type ParsedChannel = 
+ record {
+   groupTitle: text;
+   logo: text;
+   name: text;
+   referrer: opt text;
+   tvgId: text;
+   url: text;
+   userAgent: opt text;
+ };
+type ListStatus = 
+ variant {
+   error;
+   ready;
+ };
+type ListResult = 
+ variant {
+   err: AdminError;
+   ok: ListInfo;
+ };
+type ListKind = 
+ variant {
+   m3uFile;
+   m3uUrl;
+   xtream;
+ };
+type ListInfo = 
+ record {
+   categoryCount: nat;
+   channelCount: nat;
+   id: ListId;
+   kind: ListKind;
+   lastError: opt text;
+   lastUpdated: opt Timestamp;
+   name: text;
+   serverUrl: text;
+   status: ListStatus;
+ };
+type ListId = nat;
+type HttpRequestResult = 
+ record {
+   body: blob;
+   headers: vec HttpHeader;
+   status: nat;
+ };
+type HttpHeader = 
+ record {
+   name: text;
+   value: text;
+ };
+type Error = 
+ variant {
+   AmbiguousAttribute: record {
+                         field: text;
+                         sources: vec text;
+                       };
+   FrontendOriginMismatch: record {
+                             expected: vec text;
+                             got: text;
+                           };
+   FrontendOriginsNotConfigured;
+   MalformedCandid;
+   MissingField: text;
+   MixedSsoSources: record {
+                      otherKeys: vec text;
+                      ssoKeys: vec text;
+                    };
+   NoAttributes;
+   Stale: record {ageNs: nat;};
+   UnknownNonce;
+   UntrustedSsoSource: record {domain: text;};
+ };
+type EpgStatus = 
+ variant {
+   guideAvailable: record {
+                     lastUpdated: Timestamp;
+                     programmeCount: nat;
+                   };
+   noGuide;
+ };
+type EpgProgramme = 
+ record {
+   channelTvgId: text;
+   description: text;
+   start: Timestamp;
+   stop: Timestamp;
+   title: text;
+ };
+type EpgChannelResult = 
+ record {
+   epg: opt ChannelEpg;
+   status: EpgStatus;
+ };
+type ChannelId = nat;
+type ChannelHeaders = 
+ record {
+   referrer: text;
+   userAgent: text;
+ };
+type ChannelEpg = 
+ record {
+   channelTvgId: text;
+   current: opt EpgProgramme;
+   next: opt EpgProgramme;
+ };
+type Channel = 
+ record {
+   categoryId: CategoryId;
+   categoryName: text;
+   headers: ChannelHeaders;
+   id: ChannelId;
+   listId: ListId;
+   logo: text;
+   name: text;
+   tvgId: text;
+   url: text;
+ };
+type Cell = 
+ record {
+   name: text;
+   value: Value;
+ };
+type CategoryId = nat;
+type Category = 
+ record {
+   channelCount: nat;
+   id: CategoryId;
+   listId: ListId;
+   name: text;
+ };
+type CatalogSummary = 
+ record {
+   categoryCount: nat;
+   channelCount: nat;
+   hasGuide: bool;
+   hasPlaylistUrl: bool;
+   lastUpdated: opt Timestamp;
+   listCount: nat;
+   playlistName: text;
+ };
+type AdminResult = 
+ variant {
+   err: AdminError;
+   ok: CatalogSummary;
+ };
+type AdminError = 
+ variant {
+   downloadFailed: text;
+   emptyPlaylist;
+   invalidM3uContent: text;
+   invalidPin;
+   invalidUrl: text;
+   invalidXtreamUrl: text;
+   listNotFound: ListId;
+   parseFailed: text;
+   tooLarge: text;
+   tooManyLists: nat;
+   xtreamAuthFailed: text;
+   xtreamUnreachable: text;
+ };
+service : {
+  _initialize_access_control: () -> ();
+  _internet_identity_sign_in_finish: () -> (Result__1);
+  _internet_identity_sign_in_start: () -> (blob);
+  addM3uList: (pin: text, name: text, channels: vec ParsedChannel, guideUrl:
+   opt text, defaultUserAgent: opt text, defaultReferrer: opt text) ->
+   (ListResult);
+  addXtreamList: (pin: text, name: text, serverUrl: text, username: text,
+   password: text) -> (ListResult);
+  assignCallerUserRole: (user: principal, role: UserRole) -> ();
+  changePin: (currentPin: text, newPin: text) -> (PinResult);
+  deleteList: (pin: text, listId: ListId) -> (PinResult);
+  execute: (qJson: text) -> (Result) query;
+  getApiDoc: () -> (text) query;
+  getCallerUserRole: () -> (UserRole) query;
+  getCatalogSummary: () -> (CatalogSummary) query;
+  getChannel: (id: ChannelId) -> (opt Channel) query;
+  getChannelEpg: (tvgId: text) -> (EpgChannelResult) query;
+  getEpgStatus: () -> (EpgStatus) query;
+  isCallerAdmin: () -> (bool) query;
+  listCategories: (listId: opt ListId) -> (vec Category) query;
+  listChannels: (categoryId: opt CategoryId, listId: opt ListId) ->
+   (vec Channel) query;
+  listPlaylists: () -> (vec ListInfo) query;
+  refreshGuide: (pin: text) -> (EpgStatus);
+  refreshXtreamList: (pin: text, listId: ListId) -> (ListResult);
+  savePlaylist: (pin: text, config: PlaylistConfig) -> (AdminResult);
+  schema: () -> (text) query;
+  transform: (input: TransformationInput) -> (TransformationOutput) query;
+}

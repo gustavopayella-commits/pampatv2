@@ -1,0 +1,19 @@
+{
+  "overview": "pampaTv es un reproductor IPTV para TV y TV Box: un administrador carga una lista M3U compartida y cualquier visitante navega canales y categorías con el control remoto.",
+  "features": [
+    "Catálogo compartido de canales cargado por un administrador con PIN",
+    "Reproductor de video con motor de respaldo automático",
+    "Interfaz de TV con grilla de canales, menú lateral y navegación con flechas",
+    "Favoritos guardados en el dispositivo",
+    "Guía de programación (EPG) con programación actual y siguiente"
+  ],
+  "category": "media-streaming",
+  "tags": [
+    "iptv",
+    "tv",
+    "streaming",
+    "m3u",
+    "epg"
+  ],
+  "last_updated": "2026-11-30T13:27:11.098Z"
+}

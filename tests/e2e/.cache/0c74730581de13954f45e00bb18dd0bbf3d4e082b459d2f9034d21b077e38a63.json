@@ -1,0 +1,88 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-11-30T13:40:09.746Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap link \"Guía\"",
+        "target": {
+          "role": "link",
+          "name": "Guía"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "epg-no-guide-notice.e2e.ts::epg-no-guide-notice",
+      "targetId": "web",
+      "instructionDigest": "6ed96b91326eb47ec1d35516e7b8172c3cc1c836ecaf8ea55d1f6225f5fcd530",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "caffeine-inference.chat",
+      "model": "deepseek-v4.1-flash"
+    },
+    "summary": "Tapped the \"Guía\" nav link; the program guide page (/guia) opened showing \"Guía de programación\" and the notice \"Esta lista no incluye guía de programación\" with a link to open administration.",
+    "startPath": "/",
+    "endPath": "/guia",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "Guía de programación"
+      },
+      {
+        "role": "heading",
+        "name": "Esta lista no incluye guía de programación"
+      },
+      {
+        "text": "El administrador puede agregar una URL de guía XMLTV en el panel de administración para ver la programación de cada canal."
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "Categorías"
+      },
+      {
+        "text": "Todos"
+      },
+      {
+        "text": "Favoritos"
+      },
+      {
+        "text": "Catálogo compartido"
+      },
+      {
+        "role": "heading",
+        "name": "Todos"
+      },
+      {
+        "role": "heading",
+        "name": "Aún no hay canales"
+      },
+      {
+        "text": "Abrí el panel de administración para cargar una lista M3U y empezar a ver los canales en pampaTv."
+      },
+      {
+        "role": "complementary",
+        "name": "Categorías"
+      }
+    ],
+    "endWaitMs": 10811,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "403fcccf39e2650a7e389bda5a9246bfe8c725769a98b3a749be67a096c16423",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "aec5acc8a8d7ba14d388c35095196d67ae7ad7199ff1168a3230addcf190cf8d",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

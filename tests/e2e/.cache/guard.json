@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "flows": {
+    "add-xtream-server": {
+      "plan": [
+        "0b084b0c73beecaf",
+        "3b9ce824d4d39d4a",
+        "4beb690e8faab77e",
+        "776f38df3435c799"
+      ],
+      "last": "passed"
+    },
+    "admin-pin-and-playlist": {
+      "plan": [
+        "3a274f6e00d1cd3c",
+        "993b70bd4debde32",
+        "9d24f248e347abf7",
+        "9f0c40c21f6c3a22",
+        "c54e67aa61985513",
+        "c5694b5f0500861a",
+        "fbe8126ce49a96cc"
+      ],
+      "last": "passed"
+    },
+    "delete-list": {
+      "plan": [
+        "46ca606f92138ffb",
+        "b958d8513883734b",
+        "ca1adb5850a39681"
+      ],
+      "last": "passed"
+    },
+    "epg-no-guide-notice": {
+      "plan": [
+        "244d413f875cd87a",
+        "33a733929ecf96f1",
+        "509b1993d289c502"
+      ],
+      "last": "passed"
+    },
+    "home-grid-and-favorites": {
+      "plan": [
+        "3a274f6e00d1cd3c",
+        "464a67d70e28602c",
+        "6ea90f7310a541a9",
+        "928b79ccb83309f4",
+        "9ca5caf5fc92a67d",
+        "b6a5f55ce9071bde",
+        "c5694b5f0500861a",
+        "cb37c73b3e0ac964",
+        "f6ef52e9956aa65e"
+      ],
+      "last": "passed"
+    },
+    "invalid-m3u-file": {
+      "plan": [
+        "23975aeb9857a615",
+        "2553b113df29dfa7"
+      ],
+      "last": "passed"
+    },
+    "upload-m3u-list": {
+      "plan": [
+        "2553b113df29dfa7",
+        "5bf33a7a2870237b",
+        "ade193987be79e20"
+      ],
+      "last": "passed"
+    }
+  },
+  "order": [
+    "home-grid-and-favorites",
+    "admin-pin-and-playlist",
+    "epg-no-guide-notice",
+    "upload-m3u-list",
+    "invalid-m3u-file",
+    "add-xtream-server",
+    "delete-list"
+  ]
+}

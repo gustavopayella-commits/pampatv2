@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "spec": {
+    "id": "invalid-m3u-file",
+    "kind": "interactive",
+    "goal": "Un archivo que no es una lista M3U muestra un error y no se guarda",
+    "requirementIndexes": [
+      0
+    ],
+    "acceptanceCriteriaIndexes": [
+      2
+    ],
+    "steps": [
+      "Enter the admin PIN 1234 and press Entrar",
+      "Upload fixtures/invalido.txt to the M3U file input",
+      "Enter the list name Lista inválida and press Subir lista"
+    ],
+    "checks": [
+      {
+        "afterStep": 0,
+        "expectText": "Subir lista M3U"
+      },
+      {
+        "afterStep": 1,
+        "expectText": "Subir lista M3U"
+      },
+      {
+        "afterStep": 2,
+        "expectText": "El archivo no es una lista M3U válida."
+      },
+      {
+        "afterStep": 2,
+        "expectNoText": "Lista inválida"
+      }
+    ],
+    "fixtures": [
+      {
+        "kind": "txt",
+        "name": "invalido.txt",
+        "text": "esto no es una lista de canales\n"
+      }
+    ]
+  }
+}

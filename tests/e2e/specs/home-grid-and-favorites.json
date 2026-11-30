@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "spec": {
+    "id": "home-grid-and-favorites",
+    "kind": "interactive",
+    "goal": "A visitor sees the pampaTv grid with categories and the empty state before any playlist is loaded",
+    "requirementIndexes": [],
+    "acceptanceCriteriaIndexes": [],
+    "steps": [
+      "Open the app",
+      "Press Favoritos"
+    ],
+    "checks": [
+      {
+        "afterStep": 0,
+        "expectText": "pampaTv"
+      },
+      {
+        "afterStep": 0,
+        "expectText": "Todos"
+      },
+      {
+        "afterStep": 0,
+        "expectText": "Aún no hay canales"
+      },
+      {
+        "afterStep": 1,
+        "expectText": "Aún no hay canales"
+      }
+    ]
+  }
+}

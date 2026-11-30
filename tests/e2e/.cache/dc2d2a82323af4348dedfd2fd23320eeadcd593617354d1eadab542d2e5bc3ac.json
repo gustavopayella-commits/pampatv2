@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-11-30T14:02:45.889Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "upload",
+        "summary": "upload \"fixtures/lista.txt\" to button in \"Subir lista M3U\" (1 of 1)",
+        "target": {
+          "role": "button",
+          "within": "Subir lista M3U",
+          "position": {
+            "index": 0,
+            "of": 1
+          }
+        },
+        "paths": [
+          "fixtures/lista.txt"
+        ]
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "upload-m3u-list.e2e.ts::upload-m3u-list",
+      "targetId": "web",
+      "instructionDigest": "cb79bd44d3c7fb32aa74d8fb6ee35cc6d6a9df8cc6ed6fbb92be4b8f251f12ec",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "caffeine-inference.chat",
+      "model": "deepseek-v4.1-flash"
+    },
+    "summary": "Uploaded fixtures/lista.txt to the M3U file input. The screen now shows \"Archivo elegido: lista.txt\" and the list name field auto-filled with \"lista\". Did not press Subir lista.",
+    "startPath": "/admin",
+    "endPath": "/admin",
+    "endAnchors": [
+      {
+        "text": "Archivo elegido: lista.txt"
+      },
+      {
+        "role": "textbox",
+        "name": "Nombre de la lista",
+        "placeholder": "Mi lista de canales",
+        "value": "lista"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "Todavía no elegiste un archivo."
+      },
+      {
+        "role": "textbox",
+        "name": "Nombre de la lista",
+        "placeholder": "Mi lista de canales"
+      }
+    ],
+    "endWaitMs": 10723,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "403fcccf39e2650a7e389bda5a9246bfe8c725769a98b3a749be67a096c16423",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "aec5acc8a8d7ba14d388c35095196d67ae7ad7199ff1168a3230addcf190cf8d",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "spec": {
+    "id": "delete-list",
+    "kind": "interactive",
+    "goal": "El administrador borra una lista cargada y desaparece de la app",
+    "requirementIndexes": [
+      2
+    ],
+    "acceptanceCriteriaIndexes": [
+      6,
+      7
+    ],
+    "steps": [
+      "Enter the admin PIN 1234 and press Entrar",
+      "Delete Lista de prueba and confirm"
+    ],
+    "checks": [
+      {
+        "afterStep": 0,
+        "expectText": "Listas cargadas"
+      },
+      {
+        "afterStep": 1,
+        "expectNoText": "Lista de prueba"
+      }
+    ]
+  }
+}

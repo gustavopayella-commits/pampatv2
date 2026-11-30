@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "spec": {
+    "id": "add-xtream-server",
+    "kind": "interactive",
+    "goal": "El administrador agrega un servidor Xtream inválido y ve el error sin que se cree la lista",
+    "requirementIndexes": [
+      1
+    ],
+    "acceptanceCriteriaIndexes": [
+      3,
+      4,
+      5
+    ],
+    "steps": [
+      "Enter the admin PIN 1234 and press Entrar",
+      "Enter the server name Servidor de prueba, the server URL http://127.0.0.1:9, the user demo and the password demo and press Agregar servidor"
+    ],
+    "checks": [
+      {
+        "afterStep": 0,
+        "expectText": "Servidor Xtream"
+      },
+      {
+        "afterStep": 1,
+        "expectText": "No se pudo conectar con el servidor Xtream."
+      },
+      {
+        "afterStep": 1,
+        "expectNoText": "Servidor de prueba"
+      }
+    ]
+  }
+}

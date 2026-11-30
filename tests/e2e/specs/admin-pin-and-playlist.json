@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "spec": {
+    "id": "admin-pin-and-playlist",
+    "kind": "interactive",
+    "goal": "The admin PIN gate rejects a wrong PIN and the admin screen shows the playlist form",
+    "requirementIndexes": [],
+    "acceptanceCriteriaIndexes": [],
+    "steps": [
+      "Open the app",
+      "Open the admin panel",
+      "Enter the PIN 9999 and press Entrar, which the app rejects"
+    ],
+    "checks": [
+      {
+        "afterStep": 0,
+        "expectText": "pampaTv"
+      },
+      {
+        "afterStep": 1,
+        "expectText": "PIN"
+      },
+      {
+        "afterStep": 2,
+        "expectText": "PIN incorrecto"
+      }
+    ]
+  }
+}

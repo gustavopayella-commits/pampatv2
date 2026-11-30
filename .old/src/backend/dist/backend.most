@@ -1,0 +1,248 @@
+// Version: 4.0.0
+type AccessControlState__204832294 =
+  {
+    var adminAssigned : Bool;
+    userRoles : Map__325781230<Principal, UserRole__256279894>
+  };
+type CatalogState__239684029 =
+  {
+    var adminPinHash : Text;
+    var categories : [Category__318963896];
+    var channels : [Channel__595740103];
+    var defaultReferrer : ?Text;
+    var defaultUserAgent : ?Text;
+    var guideUrl : ?Text;
+    var lists : [PlaylistList__883297522];
+    var nextListId : Nat
+  };
+type CatalogState__595705275 =
+  {
+    var adminPinHash : Text;
+    var categories : [Category__754004222];
+    var channels : [Channel__562409156];
+    var defaultReferrer : ?Text;
+    var defaultUserAgent : ?Text;
+    var guideUrl : ?Text;
+    var lastUpdated : ?Int;
+    var playlistName : Text;
+    var playlistUrl : Text
+  };
+type CategoryId__14729845 = Nat;
+type CategoryId__891294077 = CategoryId__14729845;
+type Category__318963896 =
+  {channelCount : Nat; id : Nat; listId : Nat; name : Text};
+type Category__403107212 =
+  {
+    channelCount : Nat;
+    id : CategoryId__891294077;
+    listId : ListId__275234073;
+    name : Text
+  };
+type Category__754004222 = {channelCount : Nat; id : Nat; name : Text};
+type ChannelHeaders__493914621 = {referrer : Text; userAgent : Text};
+type ChannelHeaders__50057636 = {referrer : Text; userAgent : Text};
+type ChannelHeaders__67110181 = {referrer : Text; userAgent : Text};
+type ChannelId__418816858 = ChannelId__821026820;
+type ChannelId__821026820 = Nat;
+type Channel__295364425 =
+  {
+    categoryId : CategoryId__891294077;
+    categoryName : Text;
+    headers : ChannelHeaders__50057636;
+    id : ChannelId__418816858;
+    listId : ListId__275234073;
+    logo : Text;
+    name : Text;
+    tvgId : Text;
+    url : Text
+  };
+type Channel__562409156 =
+  {
+    categoryId : Nat;
+    categoryName : Text;
+    headers : ChannelHeaders__493914621;
+    id : Nat;
+    logo : Text;
+    name : Text;
+    tvgId : Text;
+    url : Text
+  };
+type Channel__595740103 =
+  {
+    categoryId : Nat;
+    categoryName : Text;
+    headers : ChannelHeaders__67110181;
+    id : Nat;
+    listId : Nat;
+    logo : Text;
+    name : Text;
+    tvgId : Text;
+    url : Text
+  };
+type Data__665548332<K, V> =
+  {var count : Nat__428897543; kvs : [var ?(K, V)]};
+type EpgProgramme__22354667 =
+  {
+    channelTvgId : Text;
+    description : Text;
+    start : Int;
+    stop : Int;
+    title : Text
+  };
+type EpgProgramme__265278496 =
+  {
+    channelTvgId : Text;
+    description : Text;
+    start : Int;
+    stop : Int;
+    title : Text
+  };
+type EpgProgramme__314843388 =
+  {
+    channelTvgId : Text;
+    description : Text;
+    start : Timestamp__975785813;
+    stop : Timestamp__975785813;
+    title : Text
+  };
+type EpgState__696144591 =
+  {var lastUpdated : ?Int; var programmes : [EpgProgramme__22354667]};
+type EpgState__968012082 =
+  {var lastUpdated : ?Int; var programmes : [EpgProgramme__265278496]};
+type Internal__617616743<K, V> =
+  {children : [var ?Node__400757006<K, V>]; data : Data__665548332<K, V>};
+type Leaf__911158411<K, V> = {data : Data__665548332<K, V>};
+type ListId__232321726 = Nat;
+type ListId__275234073 = ListId__232321726;
+type ListKind__217623092 = {#m3uFile; #m3uUrl; #xtream};
+type ListKind__803194672 = {#m3uFile; #m3uUrl; #xtream};
+type ListStatus__317610716 = {#error; #ready};
+type ListStatus__513627063 = {#error; #ready};
+type Map__30440623<K, V> =
+  {var root : Node__400757006<K, V>; var size : Nat__428897543};
+type Map__325781230<K, V> = Map__51224778<K, V>;
+type Map__51224778<K, V> = Map__30440623<K, V>;
+type Nat__428897543 = Nat__920180692;
+type Nat__920180692 = Nat;
+type NewActor__451465665 =
+  {
+    accessControlState : AccessControlState__204832294;
+    catalogState : CatalogState__595705275;
+    epgState : EpgState__968012082
+  };
+type NewActor__699896734 =
+  {
+    accessControlState : AccessControlState__204832294;
+    catalogState : CatalogState__239684029;
+    epgState : EpgState__696144591;
+    xtreamCredentials : Map__325781230<Nat, XtreamCredentials__552441100>
+  };
+type Node__400757006<K, V> =
+  {#internal : Internal__617616743<K, V>; #leaf : Leaf__911158411<K, V>};
+type OldActor__488948768 = {};
+type OldActor__497271115 =
+  {
+    accessControlState : AccessControlState__204832294;
+    catalogState : OldCatalogState__125504605;
+    epgState : OldEpgState__220209322
+  };
+type OldCatalogState__125504605 =
+  {
+    var adminPinHash : Text;
+    var categories : [OldCategory__443012632];
+    var channels : [OldChannel__773848782];
+    var defaultReferrer : ?Text;
+    var defaultUserAgent : ?Text;
+    var guideUrl : ?Text;
+    var lastUpdated : ?Int;
+    var playlistName : Text;
+    var playlistUrl : Text
+  };
+type OldCategory__443012632 = {channelCount : Nat; id : Nat; name : Text};
+type OldChannelHeaders__989206688 = {referrer : Text; userAgent : Text};
+type OldChannel__773848782 =
+  {
+    categoryId : Nat;
+    categoryName : Text;
+    headers : OldChannelHeaders__989206688;
+    id : Nat;
+    logo : Text;
+    name : Text;
+    tvgId : Text;
+    url : Text
+  };
+type OldEpgProgramme__995505367 =
+  {
+    channelTvgId : Text;
+    description : Text;
+    start : Int;
+    stop : Int;
+    title : Text
+  };
+type OldEpgState__220209322 =
+  {var lastUpdated : ?Int; var programmes : [OldEpgProgramme__995505367]};
+type PlaylistList__246857344 =
+  {
+    categoryCount : Nat;
+    channelCount : Nat;
+    id : ListId__275234073;
+    kind : ListKind__803194672;
+    lastError : ?Text;
+    lastUpdated : ?Timestamp__384207765;
+    name : Text;
+    serverUrl : Text;
+    status : ListStatus__513627063
+  };
+type PlaylistList__883297522 =
+  {
+    categoryCount : Nat;
+    channelCount : Nat;
+    id : Nat;
+    kind : ListKind__217623092;
+    lastError : ?Text;
+    lastUpdated : ?Int;
+    name : Text;
+    serverUrl : Text;
+    status : ListStatus__317610716
+  };
+type Timestamp__301639476 = Int;
+type Timestamp__384207765 = Timestamp__301639476;
+type Timestamp__975785813 = Timestamp__301639476;
+type UserRole__256279894 = {#admin; #guest; #user};
+type XtreamCredentials__552441100 =
+  {password : Text; serverUrl : Text; username : Text};
+type XtreamCredentials__574170936 =
+  {password : Text; serverUrl : Text; username : Text};
+{
+  "20261130_000000" : (_old : OldActor__488948768) -> NewActor__451465665;
+  "20261201_000000" : (old : OldActor__497271115) -> NewActor__699896734
+}
+actor  {
+  stable accessControlState :
+    {
+      var adminAssigned : Bool;
+      userRoles : Map__325781230<Principal, UserRole__256279894>
+    };
+  stable catalogState :
+    {
+      var adminPinHash : Text;
+      var categories : [Category__403107212];
+      var channels : [Channel__295364425];
+      var defaultReferrer : ?Text;
+      var defaultUserAgent : ?Text;
+      var guideUrl : ?Text;
+      var lists : [PlaylistList__246857344];
+      var nextListId : Nat
+    };
+  stable epgState :
+    {
+      var lastUpdated : ?Timestamp__975785813;
+      var programmes : [EpgProgramme__314843388]
+    };
+  stable xtreamCredentials :
+    {
+      var root :
+        Node__400757006<ListId__275234073, XtreamCredentials__574170936>;
+      var size : Nat__428897543
+    }
+};

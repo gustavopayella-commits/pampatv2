@@ -1,0 +1,125 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-11-30T14:03:11.479Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap link \"Administración\"",
+        "target": {
+          "role": "link",
+          "name": "Administración"
+        }
+      },
+      {
+        "name": "type",
+        "summary": "type \"1234\" into textbox \"PIN de administración\" in \"Acceso de administrador\"",
+        "target": {
+          "role": "textbox",
+          "name": "PIN de administración",
+          "placeholder": "••••",
+          "inputPurpose": "password",
+          "within": "Acceso de administrador"
+        },
+        "value": "1234"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Entrar\" in \"Acceso de administrador\"",
+        "target": {
+          "role": "button",
+          "name": "Entrar",
+          "within": "Acceso de administrador"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "add-xtream-server.e2e.ts::add-xtream-server",
+      "targetId": "web",
+      "instructionDigest": "d89163a47abe52306f99c655be9cc0c4181d918ed56604de8d1f3e6eeb454323",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "caffeine-inference.chat",
+      "model": "deepseek-v4.1-flash"
+    },
+    "summary": "Entered PIN 1234 in the admin PIN field and pressed Entrar. The admin panel unlocked, showing the Servidor Xtream form (Nombre de la lista, URL del servidor, Usuario, Contraseña, Agregar servidor) and a Bloquear button. No server details were entered.",
+    "startPath": "/",
+    "endPath": "/admin",
+    "endAnchors": [
+      {
+        "text": "Panel de administración"
+      },
+      {
+        "role": "heading",
+        "name": "Administración"
+      },
+      {
+        "role": "button",
+        "name": "Bloquear"
+      },
+      {
+        "text": "Canales: 2"
+      },
+      {
+        "text": "Categorías: 1"
+      },
+      {
+        "text": "Guía: no"
+      },
+      {
+        "role": "heading",
+        "name": "Subir lista M3U"
+      },
+      {
+        "text": "Elegí un archivo .m3u o .m3u8 desde tu celular. Se procesa en el navegador y se agrega como una lista más."
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "Categorías"
+      },
+      {
+        "text": "Todos"
+      },
+      {
+        "text": "Favoritos"
+      },
+      {
+        "text": "Noticias"
+      },
+      {
+        "role": "heading",
+        "name": "Todos"
+      },
+      {
+        "role": "heading",
+        "name": "Aún no hay canales"
+      },
+      {
+        "text": "Abrí el panel de administración para cargar una lista M3U y empezar a ver los canales en pampaTv."
+      },
+      {
+        "role": "link",
+        "name": "Abrir administración"
+      }
+    ],
+    "endWaitMs": 11673,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "403fcccf39e2650a7e389bda5a9246bfe8c725769a98b3a749be67a096c16423",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "aec5acc8a8d7ba14d388c35095196d67ae7ad7199ff1168a3230addcf190cf8d",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

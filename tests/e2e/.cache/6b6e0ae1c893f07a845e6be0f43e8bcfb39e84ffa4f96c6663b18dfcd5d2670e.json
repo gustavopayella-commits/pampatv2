@@ -1,0 +1,107 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-11-30T14:02:45.891Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"Lista de prueba\" into textbox \"Nombre de la lista\" in \"Subir lista M3U\"",
+        "target": {
+          "role": "textbox",
+          "name": "Nombre de la lista",
+          "placeholder": "Mi lista de canales",
+          "within": "Subir lista M3U"
+        },
+        "value": "Lista de prueba"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Subir lista\" in \"Subir lista M3U\"",
+        "target": {
+          "role": "button",
+          "name": "Subir lista",
+          "within": "Subir lista M3U"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "upload-m3u-list.e2e.ts::upload-m3u-list",
+      "targetId": "web",
+      "instructionDigest": "47ac00441745ed42be6362b770ac1758f686da0de8d8e75e438b30bb6d1b8b1e",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "caffeine-inference.chat",
+      "model": "deepseek-v4.1-flash"
+    },
+    "summary": "Entered \"Lista de prueba\" in the list name field and pressed Subir lista. The app confirmed \"Lista agregada correctamente. Canales cargados: 2\" and the loaded lists now show \"Lista de prueba\" (Archivo M3U, 2 canales · 1 categorías).",
+    "startPath": "/admin",
+    "endPath": "/admin",
+    "endAnchors": [
+      {
+        "role": "status",
+        "name": "Lista agregada correctamente. Canales cargados: 2"
+      },
+      {
+        "text": "Canales: 2"
+      },
+      {
+        "text": "Categorías: 1"
+      },
+      {
+        "text": "Todavía no elegiste un archivo."
+      },
+      {
+        "role": "textbox",
+        "name": "Nombre de la lista",
+        "placeholder": "Mi lista de canales"
+      },
+      {
+        "text": "Lista agregada correctamente."
+      },
+      {
+        "text": "Canales cargados: 2"
+      },
+      {
+        "text": "Lista de prueba"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "Canales: 0"
+      },
+      {
+        "text": "Categorías: 0"
+      },
+      {
+        "text": "Archivo elegido: lista.txt"
+      },
+      {
+        "role": "textbox",
+        "name": "Nombre de la lista",
+        "placeholder": "Mi lista de canales",
+        "value": "lista"
+      },
+      {
+        "text": "Todavía no hay listas cargadas."
+      }
+    ],
+    "endWaitMs": 11279,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "403fcccf39e2650a7e389bda5a9246bfe8c725769a98b3a749be67a096c16423",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "aec5acc8a8d7ba14d388c35095196d67ae7ad7199ff1168a3230addcf190cf8d",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

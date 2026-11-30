@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "spec": {
+    "id": "epg-no-guide-notice",
+    "kind": "interactive",
+    "goal": "The program guide shows a clear notice when the playlist has no guide",
+    "requirementIndexes": [],
+    "acceptanceCriteriaIndexes": [],
+    "steps": [
+      "Open the app",
+      "Open the program guide"
+    ],
+    "checks": [
+      {
+        "afterStep": 0,
+        "expectText": "pampaTv"
+      },
+      {
+        "afterStep": 1,
+        "expectText": "guía"
+      }
+    ]
+  }
+}

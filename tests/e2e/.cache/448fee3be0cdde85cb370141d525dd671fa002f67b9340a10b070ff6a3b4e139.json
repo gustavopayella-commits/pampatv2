@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-11-30T13:42:14.920Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"9999\" into textbox \"PIN de administración\" in \"Acceso de administrador\"",
+        "target": {
+          "role": "textbox",
+          "name": "PIN de administración",
+          "placeholder": "••••",
+          "inputPurpose": "password",
+          "within": "Acceso de administrador"
+        },
+        "value": "9999"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Entrar\" in \"Acceso de administrador\"",
+        "target": {
+          "role": "button",
+          "name": "Entrar",
+          "within": "Acceso de administrador"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "admin-pin-and-playlist.e2e.ts::admin-pin-and-playlist",
+      "targetId": "web",
+      "instructionDigest": "805bfbe110fb62db314207a4f5c16e65b57bd3531fdcf0a421b0b2bd17a53fa1",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "caffeine-inference.chat",
+      "model": "deepseek-v4.1-flash"
+    },
+    "summary": "Entered PIN 9999 in the admin PIN field and pressed Entrar. The app rejected it: the panel now shows \"PIN incorrecto\" and the Entrar button is enabled again.",
+    "startPath": "/admin",
+    "endPath": "/admin",
+    "endAnchors": [
+      {
+        "text": "PIN incorrecto"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "El PIN lo define el administrador de pampaTv."
+      }
+    ],
+    "endWaitMs": 11086,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "403fcccf39e2650a7e389bda5a9246bfe8c725769a98b3a749be67a096c16423",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "aec5acc8a8d7ba14d388c35095196d67ae7ad7199ff1168a3230addcf190cf8d",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
