@@ -4,7 +4,9 @@ name: PampaTV Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [ "main", "master" ]
+    branches:
+      - main
+      - master
 
 permissions:
   contents: read
@@ -12,6 +14,7 @@ permissions:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+
     steps:
       - name: Descargar codigo
         uses: actions/checkout@v4
@@ -23,20 +26,25 @@ jobs:
 
       - name: Configurar pnpm
         uses: pnpm/action-setup@v4
-        
-     
 
       - name: Instalar dependencias
         run: pnpm install --no-frozen-lockfile
 
+      - name: Instalar Capacitor
+        run: |
+          pnpm --dir src/frontend add @capacitor/core@^7 @capacitor/android@^7
+          pnpm --dir src/frontend add -D @capacitor/cli@^7
+
       - name: Compilar web
         run: pnpm --dir src/frontend build
 
-      - name: Crear proyecto Android y sincronizar
+      - name: Crear proyecto Android
         working-directory: src/frontend
-        run: |
-          pnpm exec cap add android
-          pnpm exec cap sync android
+        run: pnpm exec cap add android
+
+      - name: Sincronizar Android
+        working-directory: src/frontend
+        run: pnpm exec cap sync android
 
       - name: Configurar Java
         uses: actions/setup-java@v4
@@ -44,7 +52,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Compilar APK debug
+      - name: Compilar APK
         working-directory: src/frontend/android
         run: gradle --no-daemon assembleDebug
 
@@ -54,3 +62,4 @@ jobs:
           name: PampaTV-debug-apk
           path: src/frontend/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 7
