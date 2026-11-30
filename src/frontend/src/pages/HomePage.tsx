@@ -51,12 +51,9 @@ export default function HomePage() {
         favoriteSet.has(channel.id.toString()),
       );
     }
-    const matchesCategory = allChannels.filter(
+    return allChannels.filter(
       (channel) => channel.categoryId.toString() === activeKey,
     );
-    // A category key that no longer exists falls back to showing all channels
-    // instead of an empty category state.
-    return matchesCategory.length > 0 ? matchesCategory : allChannels;
   }, [activeKey, allChannels, favoriteSet]);
 
   const activeLabel =
@@ -65,12 +62,13 @@ export default function HomePage() {
   const isLoading =
     summary.isLoading || categories.isLoading || channels.isLoading;
   const isError = summary.isError || categories.isError || channels.isError;
-  // The catalog is empty only when there are genuinely no channels and no
-  // lists. `hasPlaylistUrl` is true only for #m3uUrl lists, so it must not
-  // decide emptiness for #m3uFile uploads or #xtream servers.
-  const hasChannels = allChannels.length > 0;
-  const hasLists = (summary.data?.listCount ?? 0n) > 0n;
-  const isEmptyCatalog = !isLoading && !isError && !hasChannels && !hasLists;
+  const isEmptyCatalog =
+    !isLoading &&
+    !isError &&
+    // M3U files are stored as `m3uFile`, so hasPlaylistUrl is false even
+    // when the shared catalog contains channels. The channel count and the
+    // actual channel query are the reliable empty-catalog checks.
+    ((summary.data?.channelCount ?? 0n) === 0n || allChannels.length === 0);
 
   const sidebar = (
     <CategorySidebar
