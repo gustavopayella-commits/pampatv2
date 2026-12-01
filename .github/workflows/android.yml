@@ -1,3 +1,4 @@
+YAML
 
 name: PampaTV Android APK
 
@@ -86,43 +87,116 @@ jobs:
       - name: Integrar reproductor VLC nativo
         working-directory: src/frontend
         run: |
-          # Copiar la actividad, el plugin y el registro nativo de VLC.
           mkdir -p android/app/src/main/java/com/pampatv/app
+
           cp ../../android-vlc-template/app/src/main/java/com/pampatv/app/*.java android/app/src/main/java/com/pampatv/app/
-          # VLC para Android: decodificación por hardware y amplio soporte de formatos.
+
           sed -i '/dependencies {/a\    implementation "org.videolan.android:libvlc-all:3.7.8"' android/app/build.gradle
-          # Declarar la actividad VLC y permitir streams HTTP usados por algunas listas IPTV.
+
           python3 - <<'PY'
           from pathlib import Path
+
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
-          s = s.replace('<application', '<application android:usesCleartextTraffic="true"', 1)
-          s = s.replace('</application>', '    <activity android:name=".VlcPlayerActivity" android:configChanges="orientation|screenSize|keyboardHidden" android:exported="false" android:screenOrientation="sensor" />\n    </application>')
+
+          if "android:usesCleartextTraffic" not in s:
+              s = s.replace(
+                  "<application",
+                  '<application android:usesCleartextTraffic="true"',
+                  1
+              )
+
+          if "VlcPlayerActivity" not in s:
+              s = s.replace(
+                  "</application>",
+                  '    <activity android:name=".VlcPlayerActivity" android:configChanges="orientation|screenSize|keyboardHidden" android:exported="false" android:screenOrientation="sensor" />\n    </application>'
+              )
+
           p.write_text(s)
           PY
 
-      - name: Compatibilidad Android API 36 para VLC
+      - name: Actualizar Android Gradle y API 36
         working-directory: src/frontend/android
         run: |
-          # LibVLC 3.7.8 exige compileSdk 36; actualizar Android Gradle Plugin.
-          python3 - <<'PYCODE'
+          python3 - <<'PY'
           from pathlib import Path
           import re
-          root = Path('build.gradle')
+
+          # Actualizar Android Gradle Plugin.
+          root = Path("build.gradle")
+          if not root.exists():
+              raise SystemExit("No existe build.gradle")
+
           content = root.read_text()
-          content = re.sub(r'com\.android\.tools\.build:gradle:[0-9.]+', 'com.android.tools.build:gradle:8.10.1', content)
-          content = re.sub(r'com.android.tools.build:gradle:[0-9.]+', 'com.android.tools.build:gradle:8.10.1', content)
-          root.write_text(content)
-          app = Path('app/build.gradle')
-          content = app.read_text()
-          content = re.sub(r'compileSdkVersion\s+35', 'compileSdkVersion 36', content)
-          content = re.sub(r'compileSdk\s+35', 'compileSdk 36', content)
-          if not re.search(r'compileSdk(?:Version)?\s+36', content):
-              raise SystemExit('No se pudo actualizar compileSdk a 36')
-          app.write_text(content)
-          PYCODE
+
+          pattern = r"(com\.android\.tools\.build:gradle:)[0-9.]+"
+          updated, count = re.subn(
+              pattern,
+              r"\g<1>8.10.1",
+              content,
+              count=1
+          )
+
+          if count == 0:
+              raise SystemExit(
+                  "No se encontro la version de Android Gradle Plugin"
+              )
+
+          root.write_text(updated)
+
+          # Capacitor guarda compileSdkVersion en variables.gradle.
+          variables = Path("variables.gradle")
+
+          if variables.exists():
+              content = variables.read_text()
+
+              pattern = r"(\bcompileSdkVersion\s*=\s*)\d+"
+              updated, count = re.subn(
+                  pattern,
+                  r"\g<1>36",
+                  content
+              )
+
+              if count == 0 and not re.search(
+                  r"\bcompileSdkVersion\s*=\s*36\b",
+                  content
+              ):
+                  raise SystemExit(
+                      "No se encontro compileSdkVersion en variables.gradle"
+                  )
+
+              variables.write_text(updated if count else content)
+
+          else:
+              # Alternativa si el proyecto no utiliza variables.gradle.
+              app = Path("app/build.gradle")
+              content = app.read_text()
+
+              content, count = re.subn(
+                  r"compileSdkVersion\s+\d+",
+                  "compileSdkVersion 36",
+                  content
+              )
+
+              content, count2 = re.subn(
+                  r"compileSdk\s+\d+",
+                  "compileSdk 36",
+                  content
+              )
+
+              if count == 0 and count2 == 0:
+                  raise SystemExit(
+                      "No se pudo configurar compileSdk 36"
+                  )
+
+              app.write_text(content)
+
+          print("Android Gradle Plugin: 8.10.1")
+          print("Android compileSdk: 36")
+          PY
+
           yes | sdkmanager --licenses >/dev/null
-          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Configurar Java
         uses: actions/setup-java@v4
