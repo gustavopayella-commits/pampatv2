@@ -42,18 +42,32 @@ export default function AdminPage() {
 
   const hasGuide = summary.data?.hasGuide ?? false;
 
-  /** Verifica el PIN mediante una consulta dedicada, sin tocar el catálogo. */
+  /**
+   * Verifica el PIN usando savePlaylist con una URL deliberadamente inválida.
+   * El backend valida primero el PIN y después la URL: #invalidPin significa
+   * PIN incorrecto; #invalidUrl significa PIN correcto. Como la URL no es
+   * válida, esta comprobación nunca guarda ni modifica el catálogo.
+   *
+   * Se usa este método existente para que funcione incluso si la interfaz
+   * Candid desplegada todavía no incluye verifyAdminPin.
+   */
   async function verifyPin(candidate: string): Promise<string | null> {
     if (!actor) return VERIFY_FAILED_MESSAGE;
     setIsVerifying(true);
     try {
-      const result = await actor.verifyAdminPin(candidate);
-      if (result.__kind__ === "ok") {
-        setPin(candidate);
-        return null;
-      }
-      if (result.err.__kind__ === "invalidPin") {
-        return INVALID_PIN_MESSAGE;
+      const result = await actor.savePlaylist(candidate, {
+        playlistName: "",
+        playlistUrl: "pin-check-invalid-url",
+      });
+
+      if (result.__kind__ === "err") {
+        if (result.err.__kind__ === "invalidPin") {
+          return INVALID_PIN_MESSAGE;
+        }
+        if (result.err.__kind__ === "invalidUrl") {
+          setPin(candidate);
+          return null;
+        }
       }
       return VERIFY_FAILED_MESSAGE;
     } catch {
