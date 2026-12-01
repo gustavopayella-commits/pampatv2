@@ -42,16 +42,12 @@ export default function AdminPage() {
 
   const hasGuide = summary.data?.hasGuide ?? false;
 
-  /**
-   * Verifica el PIN usando changePin con el mismo PIN como valor actual y nuevo.
-   * El backend valida el PIN y vuelve a guardar exactamente el mismo hash:
-   * no cambia la clave y evita depender de una descarga HTTP externa.
-   */
+  /** Verifica el PIN mediante una consulta dedicada, sin tocar el catálogo. */
   async function verifyPin(candidate: string): Promise<string | null> {
     if (!actor) return VERIFY_FAILED_MESSAGE;
     setIsVerifying(true);
     try {
-      const result = await actor.changePin(candidate, candidate);
+      const result = await actor.verifyAdminPin(candidate);
       if (result.__kind__ === "ok") {
         setPin(candidate);
         return null;
@@ -60,8 +56,7 @@ export default function AdminPage() {
         return INVALID_PIN_MESSAGE;
       }
       return VERIFY_FAILED_MESSAGE;
-    } catch (error) {
-      console.error("Error al verificar el PIN de administración:", error);
+    } catch {
       return VERIFY_FAILED_MESSAGE;
     } finally {
       setIsVerifying(false);
