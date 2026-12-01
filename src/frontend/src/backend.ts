@@ -317,6 +317,7 @@ export interface backendInterface {
     assignCallerUserRole(user: Principal, role: UserRole): Promise<void>;
     changePin(currentPin: string, newPin: string): Promise<PinResult>;
     deleteList(pin: string, listId: ListId): Promise<PinResult>;
+    verifyAdminPin(pin: string): Promise<PinResult>;
     execute(qJson: string): Promise<Result>;
     getApiDoc(): Promise<string>;
     getCallerUserRole(): Promise<UserRole>;
@@ -432,6 +433,20 @@ export class Backend implements backendInterface {
             }
         } else {
             const result = await this.actor.changePin(arg0, arg1);
+            return from_candid_PinResult_n20(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async verifyAdminPin(arg0: string): Promise<PinResult> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.verifyAdminPin(arg0);
+                return from_candid_PinResult_n20(this._uploadFile, this._downloadFile, result);
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.verifyAdminPin(arg0);
             return from_candid_PinResult_n20(this._uploadFile, this._downloadFile, result);
         }
     }
