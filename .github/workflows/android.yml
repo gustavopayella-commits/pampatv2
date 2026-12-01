@@ -25,109 +25,56 @@ jobs:
 
       - name: Configurar pnpm
         uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Configurar Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Instalar Android SDK y configurar sdkmanager
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar componentes Android 36
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Instalar dependencias
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm --dir src/frontend install --no-frozen-lockfile
 
-      - name: Instalar Capacitor
-        run: |
-          pnpm --dir src/frontend add @capacitor/core@^7 @capacitor/android@^7
-          pnpm --dir src/frontend add -D @capacitor/cli@^7
-
-      - name: Preparar configuracion JSON
-        working-directory: src/frontend
-        run: |
-          rm -f capacitor.config.ts
-          cat > capacitor.config.json <<'EOF'
-          {
-            "appId": "com.pampatv.app",
-            "appName": "PampaTV",
-            "webDir": "dist",
-            "server": {
-              "androidScheme": "https"
-            },
-            "android": {
-              "allowMixedContent": true
-            }
-          }
-          EOF
-
-      - name: Configurar backend PampaTV
-        working-directory: src/frontend
-        run: |
-          cat > env.json <<'EOF'
-          {
-            "backend_host": "https://icp-api.io",
-            "backend_canister_id": "lbic4-dyaaa-aaaap-qvcsa-cai",
-            "project_id": "01a22ca1-02ca-758f-9666-f596fa761cf2",
-            "ii_derivation_origin": "https://pampatv-cut.caffeine.xyz",
-            "storage_gateway_url": "https://blob.caffeine.ai"
-          }
-          EOF
-
-      - name: Compilar web
+      - name: Compilar frontend
         run: pnpm --dir src/frontend build
 
-      - name: Copiar configuracion al APK
+      - name: Preparar Android con Capacitor
         working-directory: src/frontend
         run: |
-          cp env.json dist/env.json
-          test -s dist/env.json
+          if [ ! -d android ]; then
+            pnpm exec cap add android
+          fi
 
-      - name: Crear proyecto Android
-        working-directory: src/frontend
-        run: pnpm exec cap add android
+          pnpm exec cap sync android
 
-      - name: Sincronizar Android
-        working-directory: src/frontend
-        run: pnpm exec cap sync android
-
-      - name: Integrar reproductor VLC nativo
-        working-directory: src/frontend
-        run: |
-          mkdir -p android/app/src/main/java/com/pampatv/app
-
-          cp ../../android-vlc-template/app/src/main/java/com/pampatv/app/*.java android/app/src/main/java/com/pampatv/app/
-
-          sed -i '/dependencies {/a\    implementation "org.videolan.android:libvlc-all:3.7.8"' android/app/build.gradle
-
-          python3 - <<'PY'
-          from pathlib import Path
-
-          p = Path("android/app/src/main/AndroidManifest.xml")
-          s = p.read_text()
-
-          if "android:usesCleartextTraffic" not in s:
-              s = s.replace(
-                  "<application",
-                  '<application android:usesCleartextTraffic="true"',
-                  1
-              )
-
-          if "VlcPlayerActivity" not in s:
-              s = s.replace(
-                  "</application>",
-                  '    <activity android:name=".VlcPlayerActivity" android:configChanges="orientation|screenSize|keyboardHidden" android:exported="false" android:screenOrientation="sensor" />\n    </application>'
-              )
-
-          p.write_text(s)
-          PY
-
-      - name: Actualizar Android Gradle y API 36
+      # Actualizar Gradle y compileSdk
+      - name: Configurar Gradle para Android 36
         working-directory: src/frontend/android
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
 
-          # Actualizar Android Gradle Plugin.
           root = Path("build.gradle")
+
           if not root.exists():
               raise SystemExit("No existe build.gradle")
 
           content = root.read_text()
 
           pattern = r"(com\.android\.tools\.build:gradle:)[0-9.]+"
+
           updated, count = re.subn(
               pattern,
               r"\g<1>8.10.1",
@@ -137,40 +84,46 @@ jobs:
 
           if count == 0:
               raise SystemExit(
-                  "No se encontro la version de Android Gradle Plugin"
+                  "No se encontro Android Gradle Plugin en build.gradle"
               )
 
           root.write_text(updated)
 
-          # Capacitor guarda compileSdkVersion en variables.gradle.
           variables = Path("variables.gradle")
 
           if variables.exists():
               content = variables.read_text()
 
               pattern = r"(\bcompileSdkVersion\s*=\s*)\d+"
+
               updated, count = re.subn(
                   pattern,
                   r"\g<1>36",
                   content
               )
 
-              if count == 0 and not re.search(
-                  r"\bcompileSdkVersion\s*=\s*36\b",
-                  content
-              ):
-                  raise SystemExit(
-                      "No se encontro compileSdkVersion en variables.gradle"
-                  )
+              if count == 0:
+                  if not re.search(
+                      r"\bcompileSdkVersion\s*=\s*36\b",
+                      content
+                  ):
+                      raise SystemExit(
+                          "No se encontro compileSdkVersion"
+                      )
 
-              variables.write_text(updated if count else content)
+                  updated = content
+
+              variables.write_text(updated)
 
           else:
-              # Alternativa si el proyecto no utiliza variables.gradle.
               app = Path("app/build.gradle")
+
+              if not app.exists():
+                  raise SystemExit("No existe app/build.gradle")
+
               content = app.read_text()
 
-              content, count = re.subn(
+              content, count1 = re.subn(
                   r"compileSdkVersion\s+\d+",
                   "compileSdkVersion 36",
                   content
@@ -182,7 +135,7 @@ jobs:
                   content
               )
 
-              if count == 0 and count2 == 0:
+              if count1 == 0 and count2 == 0:
                   raise SystemExit(
                       "No se pudo configurar compileSdk 36"
                   )
@@ -193,25 +146,121 @@ jobs:
           print("Android compileSdk: 36")
           PY
 
-          yes | sdkmanager --licenses >/dev/null
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      # Copiar archivos nativos del reproductor VLC
+      - name: Integrar reproductor VLC
+        run: |
+          TEMPLATE="$GITHUB_WORKSPACE/android-vlc-template/app/src/main/java/com/pampatv/app"
+          DESTINO="$GITHUB_WORKSPACE/src/frontend/android/app/src/main/java/com/pampatv/app"
 
-      - name: Configurar Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
+          if [ ! -d "$TEMPLATE" ]; then
+            echo "ERROR: No existe la carpeta android-vlc-template"
+            exit 1
+          fi
 
-      - name: Compilar APK
+          mkdir -p "$DESTINO"
+
+          if ! compgen -G "$TEMPLATE/*.java" > /dev/null; then
+            echo "ERROR: No hay archivos Java de VLC en la plantilla"
+            exit 1
+          fi
+
+          cp "$TEMPLATE"/*.java "$DESTINO"/
+
+          echo "Archivos VLC copiados correctamente"
+
+      # Agregar LibVLC al proyecto
+      - name: Configurar dependencia LibVLC
+        working-directory: src/frontend/android
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          app = Path("app/build.gradle")
+
+          if not app.exists():
+              raise SystemExit("No existe app/build.gradle")
+
+          content = app.read_text()
+
+          dependency = 'implementation "org.videolan.android:libvlc-all:3.7.8"'
+
+          if "libvlc-all" not in content:
+              match = re.search(r"dependencies\s*\{", content)
+
+              if not match:
+                  raise SystemExit(
+                      "No se encontro bloque dependencies en app/build.gradle"
+                  )
+
+              position = match.end()
+
+              content = (
+                  content[:position]
+                  + "\n    " + dependency
+                  + content[position:]
+              )
+
+          app.write_text(content)
+
+          print("LibVLC 3.7.8 configurado")
+          PY
+
+      # Configurar permisos y actividad VLC
+      - name: Configurar AndroidManifest
+        working-directory: src/frontend/android
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          manifest = Path("app/src/main/AndroidManifest.xml")
+
+          if not manifest.exists():
+              raise SystemExit("No existe AndroidManifest.xml")
+
+          content = manifest.read_text()
+
+          if "VlcPlayerActivity" not in content:
+              activity = '''
+                  <activity
+                      android:name=".VlcPlayerActivity"
+                      android:configChanges="orientation|screenSize|keyboardHidden"
+                      android:exported="false"
+                      android:screenOrientation="sensorLandscape" />
+              '''
+
+              content = re.sub(
+                  r"</application>",
+                  activity + "\n    </application>",
+                  content,
+                  count=1
+              )
+
+          if "android:usesCleartextTraffic" not in content:
+              content = re.sub(
+                  r"<application\b",
+                  '<application android:usesCleartextTraffic="true"',
+                  content,
+                  count=1
+              )
+
+          manifest.write_text(content)
+
+          print("AndroidManifest configurado")
+          PY
+
+      # Compilar APK
+      - name: Compilar APK Debug
         working-directory: src/frontend/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew --no-daemon assembleDebug
 
-      - name: Guardar APK
+      # Guardar APK como artefacto
+      - name: Subir APK
         uses: actions/upload-artifact@v4
         with:
           name: PampaTV-debug-apk
           path: src/frontend/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 7
