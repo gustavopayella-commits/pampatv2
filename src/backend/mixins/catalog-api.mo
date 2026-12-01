@@ -45,6 +45,16 @@ mixin (
     state.channels.find(func(c) = c.id == id);
   };
 
+  // Verify the administrator PIN without changing catalog state.
+  // This is a query so the admin gate never downloads or writes a playlist.
+  public query func verifyAdminPin(pin : Text) : async Catalog.PinResult {
+    if (CatalogLib.verifyPin(state.adminPinHash, pin)) {
+      #ok;
+    } else {
+      #err(#invalidPin);
+    };
+  };
+
   // ── Admin mutations (PIN first) ────────────────────────────────────────────
 
   // Create or update the #m3uUrl list (reuses list id 0 when present).
