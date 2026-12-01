@@ -236,5 +236,6 @@ service : {
   refreshXtreamList: (pin: text, listId: ListId) -> (ListResult);
   savePlaylist: (pin: text, config: PlaylistConfig) -> (AdminResult);
   schema: () -> (text) query;
+  verifyAdminPin: (pin: text) -> (PinResult) query;
   transform: (input: TransformationInput) -> (TransformationOutput) query;
 }
