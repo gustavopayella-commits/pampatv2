@@ -176,6 +176,7 @@ export interface _SERVICE {
   'assignCallerUserRole' : ActorMethod<[Principal, UserRole], undefined>,
   'changePin' : ActorMethod<[string, string], PinResult>,
   'deleteList' : ActorMethod<[string, ListId], PinResult>,
+  'verifyAdminPin' : ActorMethod<[string], PinResult>,
   'execute' : ActorMethod<[string], Result>,
   'getApiDoc' : ActorMethod<[], string>,
   'getCallerUserRole' : ActorMethod<[], UserRole>,
