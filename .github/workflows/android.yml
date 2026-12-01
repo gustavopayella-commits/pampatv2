@@ -1,4 +1,3 @@
-
 name: PampaTV Android APK
 
 on:
@@ -27,11 +26,12 @@ jobs:
       - name: Configurar pnpm
         uses: pnpm/action-setup@v4
 
-      - name: Configurar Java 21
+      - name: Configurar Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
 
       - name: Configurar Android SDK
         uses: android-actions/setup-android@v4
@@ -43,252 +43,85 @@ jobs:
           yes | sdkmanager --licenses
           sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
-      # Instalar dependencias del proyecto
       - name: Instalar dependencias
         run: |
           pnpm --dir src/frontend install --no-frozen-lockfile
 
-      # Solucionar dependencia faltante de Capacitor
-      - name: Instalar Capacitor Core
+      - name: Verificar Capacitor
+        working-directory: src/frontend
         run: |
-          pnpm --dir src/frontend add @capacitor/core@^7
+          pnpm exec cap --version
 
       - name: Compilar frontend
         run: |
           pnpm --dir src/frontend build
 
-      # Preparar Android con Capacitor
       - name: Preparar Android
         working-directory: src/frontend
         run: |
           if [ ! -d android ]; then
             pnpm exec cap add android
           fi
-
           pnpm exec cap sync android
 
-      # Configurar Gradle y Android 36
-      - name: Configurar Gradle
+      - name: Configurar Gradle y Android
         working-directory: src/frontend/android
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
+          sed -i 's/com.android.tools.build:gradle:[^"]*/com.android.tools.build:gradle:8.10.1/' build.gradle || true
 
-          root = Path("build.gradle")
+          if [ -f gradle/wrapper/gradle-wrapper.properties ]; then
+            sed -i 's/gradle-[0-9.]*-all.zip/gradle-8.11.1-all.zip/' gradle/wrapper/gradle-wrapper.properties
+            sed -i 's/gradle-[0-9.]*-bin.zip/gradle-8.11.1-bin.zip/' gradle/wrapper/gradle-wrapper.properties
+          fi
 
-          if not root.exists():
-              raise SystemExit("ERROR: No existe build.gradle")
-
-          content = root.read_text()
-
-          pattern = r"(com\.android\.tools\.build:gradle:)[0-9.]+"
-
-          updated, count = re.subn(
-              pattern,
-              r"\g<1>8.10.1",
-              content,
-              count=1
-          )
-
-          if count == 0:
-              raise SystemExit(
-                  "ERROR: No se encontro Android Gradle Plugin"
-              )
-
-          root.write_text(updated)
-
-          wrapper = Path("gradle/wrapper/gradle-wrapper.properties")
-
-          if not wrapper.exists():
-              raise SystemExit("ERROR: No existe gradle-wrapper.properties")
-
-          content = wrapper.read_text()
-
-          updated, count = re.subn(
-              r"gradle-[0-9.]+-(?:bin|all)\.zip",
-              "gradle-8.11.1-bin.zip",
-              content
-          )
-
-          if count == 0:
-              raise SystemExit("ERROR: No se encontro distributionUrl")
-
-          wrapper.write_text(updated)
-
-          variables = Path("variables.gradle")
-
-          if variables.exists():
-              content = variables.read_text()
-
-              updated, count = re.subn(
-                  r"(\bcompileSdkVersion\s*=\s*)\d+",
-                  r"\g<1>36",
-                  content
-              )
-
-              if count == 0:
-                  if not re.search(
-                      r"\bcompileSdkVersion\s*=\s*36\b",
-                      content
-                  ):
-                      raise SystemExit(
-                          "ERROR: No se encontro compileSdkVersion"
-                      )
-
-                  updated = content
-
-              variables.write_text(updated)
-
-          else:
-              app = Path("app/build.gradle")
-
-              if not app.exists():
-                  raise SystemExit("ERROR: No existe app/build.gradle")
-
-              content = app.read_text()
-
-              content, count1 = re.subn(
-                  r"compileSdkVersion\s+\d+",
-                  "compileSdkVersion 36",
-                  content
-              )
-
-              content, count2 = re.subn(
-                  r"compileSdk\s+\d+",
-                  "compileSdk 36",
-                  content
-              )
-
-              if count1 == 0 and count2 == 0:
-                  raise SystemExit(
-                      "ERROR: No se pudo configurar compileSdk 36"
-                  )
-
-              app.write_text(content)
-
-          print("AGP 8.10.1 configurado")
-          print("Gradle 8.11.1 configurado")
-          print("Android compileSdk 36 configurado")
-          PY
-
-      # Copiar archivos Java de VLC
-      - name: Integrar reproductor VLC
+      - name: Configurar SDK 36 en Android
+        working-directory: src/frontend/android
         run: |
-          TEMPLATE="$GITHUB_WORKSPACE/android-vlc-template/app/src/main/java/com/pampatv/app"
-          DESTINO="$GITHUB_WORKSPACE/src/frontend/android/app/src/main/java/com/pampatv/app"
+          if [ -f variables.gradle ]; then
+            sed -i 's/compileSdkVersion = [0-9]*/compileSdkVersion = 36/' variables.gradle
+            sed -i 's/targetSdkVersion = [0-9]*/targetSdkVersion = 36/' variables.gradle
+          fi
 
-          if [ ! -d "$TEMPLATE" ]; then
-            echo "ERROR: No existe android-vlc-template"
+          if [ -f app/build.gradle ]; then
+            sed -i 's/compileSdk [0-9]*/compileSdk 36/' app/build.gradle
+            sed -i 's/compileSdkVersion [0-9]*/compileSdkVersion 36/' app/build.gradle
+          fi
+
+      - name: Agregar VLC
+        working-directory: src/frontend/android
+        run: |
+          grep -q "libvlc-all" app/build.gradle || sed -i '/dependencies {/a\    implementation "org.videolan.android:libvlc-all:3.7.8"' app/build.gradle
+
+      - name: Copiar archivos del reproductor VLC
+        run: |
+          if [ ! -d android-vlc-template/app/src/main/java/com/pampatv/app ]; then
+            echo "ERROR: No existe android-vlc-template/app/src/main/java/com/pampatv/app"
             exit 1
           fi
 
-          mkdir -p "$DESTINO"
+          mkdir -p src/frontend/android/app/src/main/java/com/pampatv/app
 
-          if ! compgen -G "$TEMPLATE/*.java" > /dev/null; then
-            echo "ERROR: No hay archivos Java de VLC"
-            exit 1
+          cp android-vlc-template/app/src/main/java/com/pampatv/app/*.java \
+          src/frontend/android/app/src/main/java/com/pampatv/app/
+
+      - name: Configurar manifest VLC
+        working-directory: src/frontend/android
+        run: |
+          MANIFEST="app/src/main/AndroidManifest.xml"
+
+          if ! grep -q "VlcPlayerActivity" "$MANIFEST"; then
+            sed -i 's/<application/<application android:usesCleartextTraffic="true"/' "$MANIFEST"
+
+            sed -i 's#</application>#<activity android:name=".VlcPlayerActivity" android:exported="false" android:screenOrientation="landscape" />\n</application>#' "$MANIFEST"
           fi
 
-          cp "$TEMPLATE"/*.java "$DESTINO"/
-
-          echo "Archivos VLC copiados correctamente"
-
-      # Agregar LibVLC
-      - name: Configurar LibVLC
-        working-directory: src/frontend/android
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          app = Path("app/build.gradle")
-
-          if not app.exists():
-              raise SystemExit("ERROR: No existe app/build.gradle")
-
-          content = app.read_text()
-
-          dependency = 'implementation "org.videolan.android:libvlc-all:3.7.8"'
-
-          if "libvlc-all" not in content:
-              match = re.search(r"dependencies\s*\{", content)
-
-              if not match:
-                  raise SystemExit("ERROR: No se encontro dependencies")
-
-              position = match.end()
-
-              content = (
-                  content[:position]
-                  + "\n    " + dependency
-                  + content[position:]
-              )
-
-          app.write_text(content)
-
-          print("LibVLC 3.7.8 configurado")
-          PY
-
-      # Registrar actividad VLC y permisos
-      - name: Configurar AndroidManifest
-        working-directory: src/frontend/android
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          manifest = Path("app/src/main/AndroidManifest.xml")
-
-          if not manifest.exists():
-              raise SystemExit("ERROR: No existe AndroidManifest.xml")
-
-          content = manifest.read_text()
-
-          if "VlcPlayerActivity" not in content:
-              activity = '''
-                  <activity
-                      android:name=".VlcPlayerActivity"
-                      android:configChanges="orientation|screenSize|keyboardHidden"
-                      android:exported="false"
-                      android:screenOrientation="sensorLandscape" />
-              '''
-
-              content, count = re.subn(
-                  r"</application>",
-                  activity + "\n    </application>",
-                  content,
-                  count=1
-              )
-
-              if count == 0:
-                  raise SystemExit("ERROR: No se encontro application")
-
-          if "android:usesCleartextTraffic" not in content:
-              content, count = re.subn(
-                  r"<application\b",
-                  '<application android:usesCleartextTraffic="true"',
-                  content,
-                  count=1
-              )
-
-              if count == 0:
-                  raise SystemExit("ERROR: No se encontro application")
-
-          manifest.write_text(content)
-
-          print("AndroidManifest configurado")
-          PY
-
-      # Compilar APK
       - name: Compilar APK Debug
         working-directory: src/frontend/android
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
 
-      # Publicar APK
-      - name: Subir APK
+      - name: Guardar APK
         uses: actions/upload-artifact@v4
         with:
           name: PampaTV-debug-apk
