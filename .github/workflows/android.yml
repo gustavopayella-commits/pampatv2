@@ -1,4 +1,3 @@
-
 name: PampaTV Android APK
 
 on:
@@ -65,11 +64,26 @@ jobs:
 
           pnpm exec cap sync android
 
-      - name: Corregir configuracion Gradle
+      - name: Revisar archivos Gradle generados
         working-directory: src/frontend/android
         run: |
-          echo "Verificando archivo build.gradle"
+          echo "========== BUILD.GRADLE PRINCIPAL =========="
+          cat build.gradle
 
+          echo "========== BUILD.GRADLE DE APP =========="
+          cat app/build.gradle
+
+          echo "========== SETTINGS.GRADLE =========="
+          cat settings.gradle
+
+          echo "========== VARIABLES.GRADLE =========="
+          if [ -f variables.gradle ]; then
+            cat variables.gradle
+          fi
+
+      - name: Configurar Gradle
+        working-directory: src/frontend/android
+        run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
@@ -78,20 +92,19 @@ jobs:
           content = path.read_text()
 
           content = re.sub(
-              r"classpath\s+['\"]com\.android\.tools\.build:gradle:[^'\"]*['\"]?",
-              "classpath 'com.android.tools.build:gradle:8.10.1'",
+              r"(classpath\s+['\"]com\.android\.tools\.build:gradle:)[^'\"]+(['\"])",
+              r"\g<1>8.10.1\g<2>",
               content
           )
 
           path.write_text(content)
-
-          print("Configuracion Gradle corregida")
+          print("Gradle principal configurado")
           PY
 
           sed -i 's/gradle-[0-9.]*-all.zip/gradle-8.11.1-all.zip/' gradle/wrapper/gradle-wrapper.properties
           sed -i 's/gradle-[0-9.]*-bin.zip/gradle-8.11.1-bin.zip/' gradle/wrapper/gradle-wrapper.properties
 
-      - name: Configurar SDK 36
+      - name: Configurar Android SDK 36
         working-directory: src/frontend/android
         run: |
           if [ -f variables.gradle ]; then
@@ -107,12 +120,13 @@ jobs:
       - name: Agregar VLC
         working-directory: src/frontend/android
         run: |
-          grep -q "libvlc-all" app/build.gradle || sed -i '/dependencies {/a\    implementation "org.videolan.android:libvlc-all:3.7.8"' app/build.gradle
+          grep -q "libvlc-all" app/build.gradle || \
+          sed -i '/dependencies {/a\    implementation "org.videolan.android:libvlc-all:3.7.8"' app/build.gradle
 
       - name: Copiar archivos del reproductor VLC
         run: |
           if [ ! -d android-vlc-template/app/src/main/java/com/pampatv/app ]; then
-            echo "ERROR: No existe la carpeta android-vlc-template/app/src/main/java/com/pampatv/app"
+            echo "ERROR: No existe android-vlc-template/app/src/main/java/com/pampatv/app"
             exit 1
           fi
 
