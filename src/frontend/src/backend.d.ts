@@ -268,6 +268,7 @@ export interface backendInterface {
     assignCallerUserRole(user: Principal, role: UserRole): Promise<void>;
     changePin(currentPin: string, newPin: string): Promise<PinResult>;
     deleteList(pin: string, listId: ListId): Promise<PinResult>;
+    verifyAdminPin(pin: string): Promise<PinResult>;
     execute(qJson: string): Promise<Result>;
     getApiDoc(): Promise<string>;
     getCallerUserRole(): Promise<UserRole>;
