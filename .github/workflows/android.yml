@@ -83,6 +83,24 @@ jobs:
         working-directory: src/frontend
         run: pnpm exec cap sync android
 
+      - name: Integrar reproductor VLC nativo
+        working-directory: src/frontend
+        run: |
+          # Copiar la actividad, el plugin y el registro nativo de VLC.
+          mkdir -p android/app/src/main/java/com/pampatv/app
+          cp ../../android-vlc-template/app/src/main/java/com/pampatv/app/*.java android/app/src/main/java/com/pampatv/app/
+          # VLC para Android: decodificación por hardware y amplio soporte de formatos.
+          sed -i '/dependencies {/a\    implementation "org.videolan.android:libvlc-all:3.7.8"' android/app/build.gradle
+          # Declarar la actividad VLC y permitir streams HTTP usados por algunas listas IPTV.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          s = s.replace('<application', '<application android:usesCleartextTraffic="true"', 1)
+          s = s.replace('</application>', '    <activity android:name=".VlcPlayerActivity" android:configChanges="orientation|screenSize|keyboardHidden" android:exported="false" android:screenOrientation="sensor" />\n    </application>')
+          p.write_text(s)
+          PY
+
       - name: Configurar Java
         uses: actions/setup-java@v4
         with:
