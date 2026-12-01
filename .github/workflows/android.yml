@@ -1,3 +1,4 @@
+YAML
 
 name: PampaTV Android APK
 
@@ -24,7 +25,7 @@ jobs:
         with:
           node-version: 22
 
-      - name: Configurar pnpm 10
+      - name: Configurar pnpm
         uses: pnpm/action-setup@v4
 
       - name: Configurar Java 21
@@ -33,7 +34,6 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      # Android SDK sin instalar el paquete obsoleto tools
       - name: Configurar Android SDK
         uses: android-actions/setup-android@v4
         with:
@@ -41,17 +41,25 @@ jobs:
 
       - name: Instalar Android API 36
         run: |
+          yes | sdkmanager --licenses
           sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
+      # Instalar dependencias del proyecto
       - name: Instalar dependencias
         run: |
           pnpm --dir src/frontend install --no-frozen-lockfile
+
+      # Solucionar dependencia faltante de Capacitor
+      - name: Instalar Capacitor Core
+        run: |
+          pnpm --dir src/frontend add @capacitor/core@^7
 
       - name: Compilar frontend
         run: |
           pnpm --dir src/frontend build
 
-      - name: Preparar Android con Capacitor
+      # Preparar Android con Capacitor
+      - name: Preparar Android
         working-directory: src/frontend
         run: |
           if [ ! -d android ]; then
@@ -60,8 +68,8 @@ jobs:
 
           pnpm exec cap sync android
 
-      # Actualizar Android Gradle Plugin, Gradle y SDK
-      - name: Configurar Gradle y Android 36
+      # Configurar Gradle y Android 36
+      - name: Configurar Gradle
         working-directory: src/frontend/android
         run: |
           python3 - <<'PY'
@@ -91,7 +99,6 @@ jobs:
 
           root.write_text(updated)
 
-          # Gradle compatible con AGP 8.10.1
           wrapper = Path("gradle/wrapper/gradle-wrapper.properties")
 
           if not wrapper.exists():
@@ -106,13 +113,10 @@ jobs:
           )
 
           if count == 0:
-              raise SystemExit(
-                  "ERROR: No se encontro distributionUrl de Gradle"
-              )
+              raise SystemExit("ERROR: No se encontro distributionUrl")
 
           wrapper.write_text(updated)
 
-          # Configurar compileSdk 36
           variables = Path("variables.gradle")
 
           if variables.exists():
@@ -164,12 +168,12 @@ jobs:
 
               app.write_text(content)
 
-          print("AGP configurado: 8.10.1")
-          print("Gradle configurado: 8.11.1")
-          print("Android compileSdk: 36")
+          print("AGP 8.10.1 configurado")
+          print("Gradle 8.11.1 configurado")
+          print("Android compileSdk 36 configurado")
           PY
 
-      # Copiar archivos Java del reproductor VLC
+      # Copiar archivos Java de VLC
       - name: Integrar reproductor VLC
         run: |
           TEMPLATE="$GITHUB_WORKSPACE/android-vlc-template/app/src/main/java/com/pampatv/app"
@@ -191,7 +195,7 @@ jobs:
 
           echo "Archivos VLC copiados correctamente"
 
-      # Agregar dependencia LibVLC
+      # Agregar LibVLC
       - name: Configurar LibVLC
         working-directory: src/frontend/android
         run: |
@@ -212,9 +216,7 @@ jobs:
               match = re.search(r"dependencies\s*\{", content)
 
               if not match:
-                  raise SystemExit(
-                      "ERROR: No se encontro dependencies"
-                  )
+                  raise SystemExit("ERROR: No se encontro dependencies")
 
               position = match.end()
 
@@ -229,7 +231,7 @@ jobs:
           print("LibVLC 3.7.8 configurado")
           PY
 
-      # Registrar la actividad del reproductor
+      # Registrar actividad VLC y permisos
       - name: Configurar AndroidManifest
         working-directory: src/frontend/android
         run: |
@@ -240,9 +242,7 @@ jobs:
           manifest = Path("app/src/main/AndroidManifest.xml")
 
           if not manifest.exists():
-              raise SystemExit(
-                  "ERROR: No existe AndroidManifest.xml"
-              )
+              raise SystemExit("ERROR: No existe AndroidManifest.xml")
 
           content = manifest.read_text()
 
@@ -255,7 +255,7 @@ jobs:
                       android:screenOrientation="sensorLandscape" />
               '''
 
-              updated, count = re.subn(
+              content, count = re.subn(
                   r"</application>",
                   activity + "\n    </application>",
                   content,
@@ -263,11 +263,7 @@ jobs:
               )
 
               if count == 0:
-                  raise SystemExit(
-                      "ERROR: No se encontro cierre application"
-                  )
-
-              content = updated
+                  raise SystemExit("ERROR: No se encontro application")
 
           if "android:usesCleartextTraffic" not in content:
               content, count = re.subn(
@@ -278,9 +274,7 @@ jobs:
               )
 
               if count == 0:
-                  raise SystemExit(
-                      "ERROR: No se encontro application"
-                  )
+                  raise SystemExit("ERROR: No se encontro application")
 
           manifest.write_text(content)
 
