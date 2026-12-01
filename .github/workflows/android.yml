@@ -81,6 +81,38 @@ jobs:
             cat variables.gradle
           fi
 
+      - name: Corregir referencias rootProject en app/build.gradle
+        working-directory: src/frontend/android
+        run: |
+          python3 - <<'PYFIX'
+          from pathlib import Path
+          import re
+
+          path = Path("app/build.gradle")
+          if not path.exists():
+              raise SystemExit("ERROR: no existe app/build.gradle")
+
+          content = path.read_text()
+          replacements = {
+              r"rootProject\.ext\.compileSdkVersion": "36",
+              r"rootProject\.ext\.targetSdkVersion": "36",
+              r"rootProject\.ext\.minSdkVersion": "23",
+              r"rootProject\.ext\.versionCode": "1",
+              r"rootProject\.ext\.versionName": '"1.0"',
+          }
+          for pattern, value in replacements.items():
+              content = re.sub(pattern, value, content)
+
+          # Evita que el script de la app dependa de propiedades ext del proyecto raíz.
+          path.write_text(content)
+          print("app/build.gradle corregido:")
+          for number, line in enumerate(content.splitlines(), 1):
+              if number <= 35:
+                  print(f"{number}: {line}")
+          if "rootProject" in content:
+              print("AVISO: quedan referencias rootProject; revisar el archivo generado")
+          PYFIX
+
       - name: Configurar Gradle
         working-directory: src/frontend/android
         run: |
