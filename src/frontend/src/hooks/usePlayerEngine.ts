@@ -17,7 +17,7 @@ export interface PlayerState {
 
 const ENGINE_LABEL: Record<PlayerEngine, string> = {
   native: "nativo",
-  hlsjs: "respaldo",
+  hlsjs: "HLS.js",
 };
 
 export function engineLabel(engine: PlayerEngine): string {
@@ -25,148 +25,146 @@ export function engineLabel(engine: PlayerEngine): string {
 }
 
 function canPlayNativeHls(video: HTMLVideoElement): boolean {
-  return video.canPlayType("application/vnd.apple.mpegurl") !== "";
+  return (
+    video.canPlayType("application/vnd.apple.mpegurl") !== "" ||
+    video.canPlayType("application/x-mpegURL") !== ""
+  );
+}
+
+function isHlsUrl(url: string): boolean {
+  return /\.m3u8(?:$|[?#])/i.test(url);
 }
 
 /**
- * Motor de reproducción compartido.
- *
- * - HLS nativo cuando el navegador lo soporta (Safari, TV Box modernos).
- * - hls.js como respaldo (o como principal si no hay HLS nativo).
- * - Ante un error fatal del motor activo reintenta automáticamente la MISMA URL
- *   con el otro motor, sin intervención del usuario.
- * - Cabeceras del canal: hls.js las aplica vía xhrSetup/fetchSetup. El
- *   navegador NO permite fijar User-Agent en la reproducción nativa (ni en
- *   <video> ni en fetch de media), así que en modo nativo solo se puede
- *   intentar; si el servidor exige cabeceras, el respaldo hls.js las envía.
- * - URLs directas IP:puerto y .ts se intentan tal cual y se cae al otro motor
- *   si fallan.
+ * Reproductor web: HLS nativo cuando está disponible y hls.js como respaldo.
+ * No intenta establecer User-Agent ni Referer desde JavaScript: los navegadores
+ * bloquean esas cabeceras por seguridad. Para streams MPEG-TS directos se
+ * intenta reproducción nativa; en Android, usar el botón VLC de Player.tsx.
  */
 export function usePlayerEngine(
   url: string | undefined,
-  headers: PlayerHeaders | undefined,
+  _headers: PlayerHeaders | undefined,
 ) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hlsRef = useRef<Hls | null>(null);
+  const fallbackTriedRef = useRef(false);
+  const retryTimerRef = useRef<number | null>(null);
   const [engine, setEngine] = useState<PlayerEngine>("native");
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
 
-  const userAgent = headers?.userAgent ?? "";
-  const referrer = headers?.referrer ?? "";
-
   const teardown = useCallback(() => {
+    if (retryTimerRef.current !== null) {
+      window.clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
     if (hlsRef.current) {
       hlsRef.current.destroy();
       hlsRef.current = null;
     }
     const video = videoRef.current;
     if (video) {
+      video.pause();
       video.removeAttribute("src");
       video.load();
     }
   }, []);
 
   const start = useCallback(
-    (activeEngine: PlayerEngine) => {
+    (preferredEngine?: PlayerEngine) => {
       const video = videoRef.current;
       if (!video || !url) return;
+
       teardown();
       setError(null);
       setPlaying(false);
-      setEngine(activeEngine);
+      setRetrying(false);
+
+      const hlsUrl = isHlsUrl(url);
+      const nativeHls = canPlayNativeHls(video);
+      const useHlsJs =
+        hlsUrl &&
+        Hls.isSupported() &&
+        (preferredEngine === "hlsjs" || (!nativeHls && preferredEngine !== "native"));
+      const useNative = !useHlsJs;
+      setEngine(useHlsJs ? "hlsjs" : "native");
 
       const fail = () => {
-        // Reintento automático con el otro motor, misma URL.
-        const other: PlayerEngine =
-          activeEngine === "native" ? "hlsjs" : "native";
-        if (other === "hlsjs" && !Hls.isSupported()) {
-          setError("No se pudo reproducir este canal en este dispositivo.");
-          setRetrying(false);
+        if (
+          hlsUrl &&
+          !fallbackTriedRef.current &&
+          ((useHlsJs && nativeHls) || (!useHlsJs && Hls.isSupported()))
+        ) {
+          fallbackTriedRef.current = true;
+          setRetrying(true);
+          retryTimerRef.current = window.setTimeout(() => {
+            setRetrying(false);
+            start(useHlsJs ? "native" : "hlsjs");
+          }, 500);
           return;
         }
-        setRetrying(true);
-        window.setTimeout(() => {
-          setRetrying(false);
-          start(other);
-        }, 900);
+        setRetrying(false);
+        setError(
+          hlsUrl
+            ? "No se pudo reproducir este HLS. Verificá que la URL .m3u8 esté activa y que el servidor permita CORS."
+            : "El navegador no puede reproducir este formato. En Android, probá el botón VLC; los enlaces .ts directos no siempre son compatibles con el reproductor web.",
+        );
       };
 
-      if (activeEngine === "native") {
-        if (!canPlayNativeHls(video)) {
-          fail();
-          return;
-        }
+      if (useHlsJs) {
+        const hls = new Hls({
+          enableWorker: true,
+          lowLatencyMode: false,
+          backBufferLength: 30,
+          maxBufferLength: 30,
+          maxMaxBufferLength: 60,
+          manifestLoadingTimeOut: 20000,
+          levelLoadingTimeOut: 20000,
+          fragLoadingTimeOut: 30000,
+        });
+        hlsRef.current = hls;
+        hls.on(Hls.Events.ERROR, (_event, data) => {
+          if (data.fatal) fail();
+        });
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          void video.play().catch(() => {
+            // Algunos TV y navegadores requieren que el usuario pulse Play.
+          });
+        });
+        hls.loadSource(url);
+        hls.attachMedia(video);
+        return;
+      }
+
+      if (useNative) {
         video.src = url;
         video.addEventListener("error", fail, { once: true });
         void video.play().catch(() => {
-          /* autoplay bloqueado: el usuario puede tocar play */
+          // El autoplay puede estar bloqueado; los controles quedan disponibles.
         });
-        return;
       }
-
-      if (!Hls.isSupported()) {
-        fail();
-        return;
-      }
-
-      const hls = new Hls({
-        enableWorker: true,
-        lowLatencyMode: true,
-        xhrSetup: (xhr) => {
-          if (userAgent) xhr.setRequestHeader("User-Agent", userAgent);
-          if (referrer) xhr.setRequestHeader("Referer", referrer);
-        },
-        fetchSetup: (context, initParams) => {
-          const params = initParams as RequestInit;
-          const merged = new Headers(params.headers);
-          if (userAgent) merged.set("User-Agent", userAgent);
-          if (referrer) merged.set("Referer", referrer);
-          return new Request(context.url, { ...params, headers: merged });
-        },
-      });
-      hlsRef.current = hls;
-      hls.on(Hls.Events.ERROR, (_event, data) => {
-        if (data.fatal) fail();
-      });
-      hls.loadSource(url);
-      hls.attachMedia(video);
-      hls.on(Hls.Events.MANIFEST_PARSED, () => {
-        void video.play().catch(() => {
-          /* autoplay bloqueado */
-        });
-      });
     },
-    [url, userAgent, referrer, teardown],
+    [url, teardown],
   );
 
   useEffect(() => {
-    if (!url) return;
-    const video = videoRef.current;
-    const preferred: PlayerEngine =
-      video && canPlayNativeHls(video) ? "native" : "hlsjs";
-    start(preferred);
-    return () => {
-      teardown();
-    };
+    fallbackTriedRef.current = false;
+    if (url) start();
+    return teardown;
   }, [url, start, teardown]);
 
   const retry = useCallback(() => {
-    if (!url) return;
-    const video = videoRef.current;
-    const preferred: PlayerEngine =
-      video && canPlayNativeHls(video) ? "native" : "hlsjs";
-    start(preferred);
-  }, [url, start]);
+    fallbackTriedRef.current = false;
+    start();
+  }, [start]);
 
   const onPlaying = useCallback(() => setPlaying(true), []);
   const onPause = useCallback(() => setPlaying(false), []);
 
-  const state: PlayerState = { engine, retrying, error, playing };
   return {
     videoRef,
-    state,
+    state: { engine, retrying, error, playing } satisfies PlayerState,
     retry,
     onPlaying,
     onPause,
