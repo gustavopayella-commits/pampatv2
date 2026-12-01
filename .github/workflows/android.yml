@@ -65,17 +65,33 @@ jobs:
 
           pnpm exec cap sync android
 
-      - name: Configurar Gradle y Android
+      - name: Corregir configuracion Gradle
         working-directory: src/frontend/android
         run: |
-          sed -i 's/com.android.tools.build:gradle:[^"]*/com.android.tools.build:gradle:8.10.1/' build.gradle || true
+          echo "Verificando archivo build.gradle"
 
-          if [ -f gradle/wrapper/gradle-wrapper.properties ]; then
-            sed -i 's/gradle-[0-9.]*-all.zip/gradle-8.11.1-all.zip/' gradle/wrapper/gradle-wrapper.properties
-            sed -i 's/gradle-[0-9.]*-bin.zip/gradle-8.11.1-bin.zip/' gradle/wrapper/gradle-wrapper.properties
-          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
 
-      - name: Configurar SDK 36 en Android
+          path = Path("build.gradle")
+          content = path.read_text()
+
+          content = re.sub(
+              r"classpath\s+['\"]com\.android\.tools\.build:gradle:[^'\"]*['\"]?",
+              "classpath 'com.android.tools.build:gradle:8.10.1'",
+              content
+          )
+
+          path.write_text(content)
+
+          print("Configuracion Gradle corregida")
+          PY
+
+          sed -i 's/gradle-[0-9.]*-all.zip/gradle-8.11.1-all.zip/' gradle/wrapper/gradle-wrapper.properties
+          sed -i 's/gradle-[0-9.]*-bin.zip/gradle-8.11.1-bin.zip/' gradle/wrapper/gradle-wrapper.properties
+
+      - name: Configurar SDK 36
         working-directory: src/frontend/android
         run: |
           if [ -f variables.gradle ]; then
@@ -96,7 +112,7 @@ jobs:
       - name: Copiar archivos del reproductor VLC
         run: |
           if [ ! -d android-vlc-template/app/src/main/java/com/pampatv/app ]; then
-            echo "ERROR: No existe android-vlc-template/app/src/main/java/com/pampatv/app"
+            echo "ERROR: No existe la carpeta android-vlc-template/app/src/main/java/com/pampatv/app"
             exit 1
           fi
 
