@@ -4,8 +4,20 @@ import {
   usePlayerEngine,
 } from "@/hooks/usePlayerEngine";
 import { cn } from "@/lib/utils";
-import { Loader2, RotateCcw, Tv } from "lucide-react";
+import { Capacitor, registerPlugin } from "@capacitor/core";
+import { Loader2, Play, RotateCcw, Tv } from "lucide-react";
 import type { ReactNode } from "react";
+
+interface VlcPlayerPlugin {
+  open(options: {
+    url: string;
+    title?: string;
+    userAgent?: string;
+    referrer?: string;
+  }): Promise<void>;
+}
+
+const VlcPlayer = registerPlugin<VlcPlayerPlugin>("VlcPlayer");
 
 interface PlayerProps {
   url: string | undefined;
@@ -55,6 +67,28 @@ export function Player({
       </video>
 
       <EngineBadge state={state} />
+
+      {Capacitor.isNativePlatform() && url && (
+        <button
+          type="button"
+          onClick={() =>
+            void VlcPlayer.open({
+              url,
+              title,
+              userAgent: headers?.userAgent,
+              referrer: headers?.referrer,
+            }).catch((error: unknown) => {
+              console.error("No se pudo iniciar VLC:", error);
+            })
+          }
+          className="absolute right-3 bottom-3 z-20 inline-flex h-11 items-center gap-2 rounded-full bg-orange-600 px-4 text-sm font-bold text-white shadow-lg transition hover:bg-orange-500 focus:outline-none focus:ring-2 focus:ring-white"
+          aria-label="Abrir con reproductor VLC"
+          data-ocid="player.vlc_button"
+        >
+          <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+          VLC Todo Terreno
+        </button>
+      )}
 
       {state.retrying && (
         <div
