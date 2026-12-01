@@ -1,3 +1,4 @@
+
 name: PampaTV Android APK
 
 on:
@@ -23,8 +24,7 @@ jobs:
         with:
           node-version: 22
 
-      # Detecta la versión pnpm@10.26.1 desde package.json
-      - name: Configurar pnpm
+      - name: Configurar pnpm 10
         uses: pnpm/action-setup@v4
 
       - name: Configurar Java 21
@@ -33,19 +33,23 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      # Android SDK sin instalar el paquete obsoleto tools
       - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
 
-      - name: Instalar componentes Android 36
+      - name: Instalar Android API 36
         run: |
-          yes | sdkmanager --licenses
           sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Instalar dependencias
-        run: pnpm --dir src/frontend install --no-frozen-lockfile
+        run: |
+          pnpm --dir src/frontend install --no-frozen-lockfile
 
       - name: Compilar frontend
-        run: pnpm --dir src/frontend build
+        run: |
+          pnpm --dir src/frontend build
 
       - name: Preparar Android con Capacitor
         working-directory: src/frontend
@@ -56,7 +60,8 @@ jobs:
 
           pnpm exec cap sync android
 
-      - name: Configurar Gradle para Android 36
+      # Actualizar Android Gradle Plugin, Gradle y SDK
+      - name: Configurar Gradle y Android 36
         working-directory: src/frontend/android
         run: |
           python3 - <<'PY'
@@ -66,7 +71,7 @@ jobs:
           root = Path("build.gradle")
 
           if not root.exists():
-              raise SystemExit("No existe build.gradle")
+              raise SystemExit("ERROR: No existe build.gradle")
 
           content = root.read_text()
 
@@ -81,20 +86,40 @@ jobs:
 
           if count == 0:
               raise SystemExit(
-                  "No se encontro Android Gradle Plugin"
+                  "ERROR: No se encontro Android Gradle Plugin"
               )
 
           root.write_text(updated)
 
+          # Gradle compatible con AGP 8.10.1
+          wrapper = Path("gradle/wrapper/gradle-wrapper.properties")
+
+          if not wrapper.exists():
+              raise SystemExit("ERROR: No existe gradle-wrapper.properties")
+
+          content = wrapper.read_text()
+
+          updated, count = re.subn(
+              r"gradle-[0-9.]+-(?:bin|all)\.zip",
+              "gradle-8.11.1-bin.zip",
+              content
+          )
+
+          if count == 0:
+              raise SystemExit(
+                  "ERROR: No se encontro distributionUrl de Gradle"
+              )
+
+          wrapper.write_text(updated)
+
+          # Configurar compileSdk 36
           variables = Path("variables.gradle")
 
           if variables.exists():
               content = variables.read_text()
 
-              pattern = r"(\bcompileSdkVersion\s*=\s*)\d+"
-
               updated, count = re.subn(
-                  pattern,
+                  r"(\bcompileSdkVersion\s*=\s*)\d+",
                   r"\g<1>36",
                   content
               )
@@ -105,7 +130,7 @@ jobs:
                       content
                   ):
                       raise SystemExit(
-                          "No se encontro compileSdkVersion"
+                          "ERROR: No se encontro compileSdkVersion"
                       )
 
                   updated = content
@@ -116,7 +141,7 @@ jobs:
               app = Path("app/build.gradle")
 
               if not app.exists():
-                  raise SystemExit("No existe app/build.gradle")
+                  raise SystemExit("ERROR: No existe app/build.gradle")
 
               content = app.read_text()
 
@@ -134,15 +159,17 @@ jobs:
 
               if count1 == 0 and count2 == 0:
                   raise SystemExit(
-                      "No se pudo configurar compileSdk 36"
+                      "ERROR: No se pudo configurar compileSdk 36"
                   )
 
               app.write_text(content)
 
-          print("Android Gradle Plugin: 8.10.1")
+          print("AGP configurado: 8.10.1")
+          print("Gradle configurado: 8.11.1")
           print("Android compileSdk: 36")
           PY
 
+      # Copiar archivos Java del reproductor VLC
       - name: Integrar reproductor VLC
         run: |
           TEMPLATE="$GITHUB_WORKSPACE/android-vlc-template/app/src/main/java/com/pampatv/app"
@@ -162,9 +189,10 @@ jobs:
 
           cp "$TEMPLATE"/*.java "$DESTINO"/
 
-          echo "Archivos VLC copiados"
+          echo "Archivos VLC copiados correctamente"
 
-      - name: Configurar dependencia LibVLC
+      # Agregar dependencia LibVLC
+      - name: Configurar LibVLC
         working-directory: src/frontend/android
         run: |
           python3 - <<'PY'
@@ -174,7 +202,7 @@ jobs:
           app = Path("app/build.gradle")
 
           if not app.exists():
-              raise SystemExit("No existe app/build.gradle")
+              raise SystemExit("ERROR: No existe app/build.gradle")
 
           content = app.read_text()
 
@@ -184,7 +212,9 @@ jobs:
               match = re.search(r"dependencies\s*\{", content)
 
               if not match:
-                  raise SystemExit("No se encontro dependencies")
+                  raise SystemExit(
+                      "ERROR: No se encontro dependencies"
+                  )
 
               position = match.end()
 
@@ -199,6 +229,7 @@ jobs:
           print("LibVLC 3.7.8 configurado")
           PY
 
+      # Registrar la actividad del reproductor
       - name: Configurar AndroidManifest
         working-directory: src/frontend/android
         run: |
@@ -209,7 +240,9 @@ jobs:
           manifest = Path("app/src/main/AndroidManifest.xml")
 
           if not manifest.exists():
-              raise SystemExit("No existe AndroidManifest.xml")
+              raise SystemExit(
+                  "ERROR: No existe AndroidManifest.xml"
+              )
 
           content = manifest.read_text()
 
@@ -222,32 +255,46 @@ jobs:
                       android:screenOrientation="sensorLandscape" />
               '''
 
-              content = re.sub(
+              updated, count = re.subn(
                   r"</application>",
                   activity + "\n    </application>",
                   content,
                   count=1
               )
 
+              if count == 0:
+                  raise SystemExit(
+                      "ERROR: No se encontro cierre application"
+                  )
+
+              content = updated
+
           if "android:usesCleartextTraffic" not in content:
-              content = re.sub(
+              content, count = re.subn(
                   r"<application\b",
                   '<application android:usesCleartextTraffic="true"',
                   content,
                   count=1
               )
 
+              if count == 0:
+                  raise SystemExit(
+                      "ERROR: No se encontro application"
+                  )
+
           manifest.write_text(content)
 
           print("AndroidManifest configurado")
           PY
 
+      # Compilar APK
       - name: Compilar APK Debug
         working-directory: src/frontend/android
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
 
+      # Publicar APK
       - name: Subir APK
         uses: actions/upload-artifact@v4
         with:
