@@ -101,6 +101,29 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Compatibilidad Android API 36 para VLC
+        working-directory: src/frontend/android
+        run: |
+          # LibVLC 3.7.8 exige compileSdk 36; actualizar Android Gradle Plugin.
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          import re
+          root = Path('build.gradle')
+          content = root.read_text()
+          content = re.sub(r'com\.android\.tools\.build:gradle:[0-9.]+', 'com.android.tools.build:gradle:8.10.1', content)
+          content = re.sub(r'com.android.tools.build:gradle:[0-9.]+', 'com.android.tools.build:gradle:8.10.1', content)
+          root.write_text(content)
+          app = Path('app/build.gradle')
+          content = app.read_text()
+          content = re.sub(r'compileSdkVersion\s+35', 'compileSdkVersion 36', content)
+          content = re.sub(r'compileSdk\s+35', 'compileSdk 36', content)
+          if not re.search(r'compileSdk(?:Version)?\s+36', content):
+              raise SystemExit('No se pudo actualizar compileSdk a 36')
+          app.write_text(content)
+          PYCODE
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+
       - name: Configurar Java
         uses: actions/setup-java@v4
         with:
