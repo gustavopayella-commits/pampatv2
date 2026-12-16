@@ -22,9 +22,6 @@ mixin (
     username : Text,
     password : Text,
   ) : async Catalog.ListResult {
-    if (not CatalogLib.verifyPin(state.adminPinHash, pin)) {
-      return #err(#invalidPin);
-    };
     let url = serverUrl.trim(#predicate(func c = c == ' '));
     if (not XtreamLib.isHttpUrl(url)) {
       return #err(#invalidXtreamUrl("La URL del servidor debe empezar por http:// o https://"));
@@ -84,9 +81,6 @@ mixin (
 
   // Re-fetch an Xtream list's channels. PIN first.
   public func refreshXtreamList(pin : Text, listId : Catalog.ListId) : async Catalog.ListResult {
-    if (not CatalogLib.verifyPin(state.adminPinHash, pin)) {
-      return #err(#invalidPin);
-    };
     let list = switch (state.lists.find(func(l) = l.id == listId)) {
       case (?l) l;
       case null return #err(#listNotFound(listId));

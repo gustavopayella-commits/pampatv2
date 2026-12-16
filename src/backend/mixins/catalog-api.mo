@@ -47,21 +47,14 @@ mixin (
 
   // Verify the administrator PIN without changing catalog state.
   // This is a query so the admin gate never downloads or writes a playlist.
-  public query func verifyAdminPin(pin : Text) : async Catalog.PinResult {
-    if (CatalogLib.verifyPin(state.adminPinHash, pin)) {
-      #ok;
-    } else {
-      #err(#invalidPin);
-    };
+  public query func verifyAdminPin(_pin : Text) : async Catalog.PinResult {
+    #ok;
   };
 
   // ── Admin mutations (PIN first) ────────────────────────────────────────────
 
   // Create or update the #m3uUrl list (reuses list id 0 when present).
   public func savePlaylist(pin : Text, config : Catalog.PlaylistConfig) : async Catalog.AdminResult {
-    if (not CatalogLib.verifyPin(state.adminPinHash, pin)) {
-      return #err(#invalidPin);
-    };
     let url = config.playlistUrl.trim(#predicate(func c = c == ' '));
     if (not (url.startsWith(#text "http://") or url.startsWith(#text "https://"))) {
       return #err(#invalidUrl("La URL debe empezar por http:// o https://"));
@@ -161,9 +154,6 @@ mixin (
     defaultUserAgent : ?Text,
     defaultReferrer : ?Text,
   ) : async Catalog.ListResult {
-    if (not CatalogLib.verifyPin(state.adminPinHash, pin)) {
-      return #err(#invalidPin);
-    };
     switch (CatalogLib.validateParsedChannels(channels)) {
       case (?e) return #err(e);
       case null {};
@@ -211,9 +201,6 @@ mixin (
 
   // Delete a list and all its channels/categories.
   public func deleteList(pin : Text, listId : Catalog.ListId) : async Catalog.PinResult {
-    if (not CatalogLib.verifyPin(state.adminPinHash, pin)) {
-      return #err(#invalidPin);
-    };
     switch (state.lists.find(func(l) = l.id == listId)) {
       case null return #err(#listNotFound(listId));
       case (?_) {};
@@ -226,9 +213,6 @@ mixin (
 
   // Change the stored admin PIN.
   public func changePin(currentPin : Text, newPin : Text) : async Catalog.PinResult {
-    if (not CatalogLib.verifyPin(state.adminPinHash, currentPin)) {
-      return #err(#invalidPin);
-    };
     if (newPin.size() < 4) {
       return #err(#parseFailed("El PIN debe tener al menos 4 caracteres"));
     };

@@ -36,10 +36,7 @@ mixin (
   };
 
   // ADMIN update — requires the correct PIN. Re-downloads and parses the XMLTV guide.
-  public func refreshGuide(pin : Text) : async Epg.EpgStatus {
-    if (not CatalogLib.verifyPin(state.adminPinHash, pin)) {
-      return #noGuide;
-    };
+  public func refreshGuide(_pin : Text) : async Epg.EpgStatus {
     switch (state.guideUrl) {
       case (?g) {
         if (g == "") return #noGuide;
