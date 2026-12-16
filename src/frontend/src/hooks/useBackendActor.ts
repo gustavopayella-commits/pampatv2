@@ -2,21 +2,21 @@ import { createActor } from "@/backend";
 import { createActorWithConfig } from "@caffeineai/core-infrastructure";
 import { useQuery } from "@tanstack/react-query";
 
-/**
- * pampaTv es de acceso abierto: no hay cuentas ni inicio de sesión, así que el
- * actor se crea siempre de forma anónima. No se usa `useActor` del paquete de
- * infraestructura porque ese hook depende del contexto de Internet Identity.
- */
+/** Crea el actor anónimo y expone claramente cuándo el backend está disponible. */
 export function useBackendActor() {
   const actorQuery = useQuery({
     queryKey: ["actor", "anonymous"],
     queryFn: async () => createActorWithConfig(createActor),
     staleTime: Number.POSITIVE_INFINITY,
-    retry: 1,
+    retry: 3,
+    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 5000),
   });
 
   return {
     actor: actorQuery.data ?? null,
     isFetching: actorQuery.isFetching,
+    isReady: !!actorQuery.data && !actorQuery.isFetching,
+    error: actorQuery.error,
+    retry: actorQuery.refetch,
   };
 }
