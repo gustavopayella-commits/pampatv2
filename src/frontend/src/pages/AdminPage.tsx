@@ -2,16 +2,12 @@ import { Layout } from "@/components/Layout";
 import { GuideRefreshSection } from "@/components/admin/GuideRefreshSection";
 import { ListManagerSection } from "@/components/admin/ListManagerSection";
 import { M3uUploadSection } from "@/components/admin/M3uUploadSection";
-import { PinChangeSection } from "@/components/admin/PinChangeSection";
-import { PinGate } from "@/components/admin/PinGate";
 import { PlaylistForm } from "@/components/admin/PlaylistForm";
 import { XtreamForm } from "@/components/admin/XtreamForm";
-import { useBackendActor } from "@/hooks/useBackendActor";
 import {
   useAddM3uList,
   useAddXtreamList,
   useCatalogSummary,
-  useChangePin,
   useDeleteList,
   usePlaylists,
   useRefreshGuide,
@@ -19,17 +15,10 @@ import {
   useSavePlaylist,
 } from "@/hooks/useQueries";
 import { formatDateTime } from "@/lib/time";
-import { LogOut } from "lucide-react";
-import { useState } from "react";
-
-const INVALID_PIN_MESSAGE = "PIN incorrecto";
-const VERIFY_FAILED_MESSAGE =
-  "No se pudo verificar el PIN. Revisá la conexión e intentá de nuevo.";
 
 export default function AdminPage() {
-  const [pin, setPin] = useState<string | null>(null);
-  const [isVerifying, setIsVerifying] = useState(false);
-  const { actor } = useBackendActor();
+  // PIN deshabilitado: se conserva una cadena vacía por compatibilidad con las llamadas existentes.
+  const pin = "";
   const summary = useCatalogSummary();
   const playlists = usePlaylists();
   const savePlaylist = useSavePlaylist();
@@ -37,48 +26,12 @@ export default function AdminPage() {
   const addXtreamList = useAddXtreamList();
   const refreshXtreamList = useRefreshXtreamList();
   const deleteList = useDeleteList();
-  const changePin = useChangePin();
   const refreshGuide = useRefreshGuide();
 
   const hasGuide = summary.data?.hasGuide ?? false;
 
-  /**
-   * Verifica el PIN usando savePlaylist con una URL deliberadamente inválida.
-   * El backend valida primero el PIN y después la URL: #invalidPin significa
-   * PIN incorrecto; #invalidUrl significa PIN correcto. Como la URL no es
-   * válida, esta comprobación nunca guarda ni modifica el catálogo.
-   *
-   * Se usa este método existente para que funcione incluso si la interfaz
-   * Candid desplegada todavía no incluye verifyAdminPin.
-   */
-  async function verifyPin(candidate: string): Promise<string | null> {
-    if (!actor) return VERIFY_FAILED_MESSAGE;
-    setIsVerifying(true);
-    try {
-      const result = await actor.savePlaylist(candidate, {
-        playlistName: "",
-        playlistUrl: "pin-check-invalid-url",
-      });
-
-      if (result.__kind__ === "err") {
-        if (result.err.__kind__ === "invalidPin") {
-          return INVALID_PIN_MESSAGE;
-        }
-        if (result.err.__kind__ === "invalidUrl") {
-          setPin(candidate);
-          return null;
-        }
-      }
-      return VERIFY_FAILED_MESSAGE;
-    } catch {
-      return VERIFY_FAILED_MESSAGE;
-    } finally {
-      setIsVerifying(false);
-    }
-  }
-
   function handlePinRejected() {
-    setPin(null);
+    // El acceso sin PIN está habilitado.
   }
 
   return (
@@ -93,23 +46,9 @@ export default function AdminPage() {
               Administración
             </h1>
           </div>
-          {pin !== null && (
-            <button
-              type="button"
-              onClick={() => setPin(null)}
-              className="focus-tv inline-flex h-12 items-center gap-2 rounded-lg px-4 text-sm font-semibold text-muted-foreground transition-smooth hover:bg-secondary hover:text-foreground"
-              data-ocid="admin.lock_button"
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              Bloquear
-            </button>
-          )}
         </header>
 
-        {pin === null ? (
-          <PinGate onVerify={verifyPin} isVerifying={isVerifying} />
-        ) : (
-          <div className="flex flex-col gap-8">
+        <div className="flex flex-col gap-8">
             {summary.data && (
               <div
                 className="flex flex-wrap items-center gap-x-8 gap-y-2 rounded-lg border border-border bg-card/60 px-6 py-4 font-mono text-sm text-muted-foreground"
@@ -176,13 +115,6 @@ export default function AdminPage() {
             />
 
             <div className="grid gap-8 lg:grid-cols-2">
-              <PinChangeSection
-                onChangePin={(currentPin, newPin) =>
-                  changePin.mutateAsync({ pin: currentPin, newPin })
-                }
-                isChanging={changePin.isPending}
-                onPinRejected={handlePinRejected}
-              />
               <GuideRefreshSection
                 pin={pin}
                 hasGuide={hasGuide}
@@ -191,8 +123,7 @@ export default function AdminPage() {
                 onPinRejected={handlePinRejected}
               />
             </div>
-          </div>
-        )}
+        </div>
       </div>
     </Layout>
   );
