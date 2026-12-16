@@ -14,11 +14,14 @@ import {
   useRefreshXtreamList,
   useSavePlaylist,
 } from "@/hooks/useQueries";
-import { formatDateTime } from "@/lib/time";\nimport { useBackendActor } from "@/hooks/useBackendActor";\nimport { Button } from "@/components/ui/button";
+import { formatDateTime } from "@/lib/time";
+import { useBackendActor } from "@/hooks/useBackendActor";
+import { Button } from "@/components/ui/button";
 
 export default function AdminPage() {
   // PIN deshabilitado: se conserva una cadena vacía por compatibilidad con las llamadas existentes.
   const pin = "";
+  const backend = useBackendActor();
   const summary = useCatalogSummary();
   const playlists = usePlaylists();
   const savePlaylist = useSavePlaylist();
