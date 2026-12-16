@@ -2,7 +2,9 @@ import { createActor } from "@/backend";
 import { createActorWithConfig } from "@caffeineai/core-infrastructure";
 import { useQuery } from "@tanstack/react-query";
 
-/** Crea el actor anónimo y expone claramente cuándo el backend está disponible. */
+/**
+ * Crea el actor anónimo del backend y permite reintentar si falla la conexión.
+ */
 export function useBackendActor() {
   const actorQuery = useQuery({
     queryKey: ["actor", "anonymous"],
@@ -15,7 +17,6 @@ export function useBackendActor() {
   return {
     actor: actorQuery.data ?? null,
     isFetching: actorQuery.isFetching,
-    isReady: !!actorQuery.data && !actorQuery.isFetching,
     error: actorQuery.error,
     retry: actorQuery.refetch,
   };
