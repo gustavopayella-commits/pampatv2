@@ -2,13 +2,13 @@ mixin () {
   public query func getApiDoc() : async Text {
     "# pampaTv Backend API\n" #
     "\n" #
-    "pampaTv is a shared IPTV catalog with a multi-list model. One administrator loads one or more playlist lists — an uploaded M3U file, a remote M3U URL, or an Xtream Codes server — and every visitor reads the merged catalog with no account or sign-in. The admin PIN gates every mutation.\n" #
+    "pampaTv is a shared IPTV catalog with a multi-list model. One administrator loads one or more playlist lists — an uploaded M3U file, a remote M3U URL, or an Xtream Codes server — and every visitor reads the merged catalog with no account or sign-in. Administrative mutations are open and do not require an admin PIN.\n" #
     "\n" #
     "## Access model\n" #
     "\n" #
     "- **Public reads** (query calls, no sign-in, no PIN): `getCatalogSummary`, `listPlaylists`, `listCategories`, `listChannels`, `getChannel`, `getEpgStatus`, `getChannelEpg`.\n" #
-    "- **Admin writes** (update calls, PIN-gated): `savePlaylist`, `addM3uList`, `addXtreamList`, `refreshXtreamList`, `deleteList`, `changePin`, `refreshGuide`. Each verifies the PIN in the backend first and returns `#err(#invalidPin)` (or `#noGuide` for `refreshGuide`) when it is wrong.\n" #
-    "- The default admin PIN is `1234`, seeded on first deploy. Only a hash is stored; the PIN is never returned by any query. Change it with `changePin(currentPin, newPin)`; the new PIN must be at least 4 characters.\n" #
+    "- **Admin writes** (update calls, sin PIN): `savePlaylist`, `addM3uList`, `addXtreamList`, `refreshXtreamList`, `deleteList`, `changePin`, `refreshGuide`. Las operaciones administrativas no requieren PIN.\n" #
+    "- No administrator PIN is required to access or modify the shared catalog.\n" #
     "- Xtream credentials (server URL, username, password) are stored server-side in a private map and are used only to call the Xtream API. They are never returned by any query and never appear in `ListInfo`.\n" #
     "\n" #
     "## Methods\n" #
@@ -29,7 +29,7 @@ mixin () {
     "- `refreshXtreamList(pin, listId) : ListResult` — re-fetches an Xtream list's channels. On failure the list is marked `#error` with `lastError` and existing channels are kept. Returns `#ok(listInfo)` or `#err`.\n" #
     "- `deleteList(pin, listId) : PinResult` — removes a list and all its channels and categories. Returns `#ok` or `#err(#listNotFound)`.\n" #
     "- `changePin(currentPin, newPin) : PinResult` — `#ok` or `#err(#invalidPin)` / `#err(#parseFailed)`.\n" #
-    "- `refreshGuide(pin) : EpgStatus` — re-downloads the configured guide; returns `#noGuide` on wrong PIN, missing guide URL, or failed/empty download.\n" #
+    "- `refreshGuide(pin) : EpgStatus` — re-downloads the configured guide without PIN validation; returns `#noGuide` when no guide URL is configured or the download is empty/failed.\n" #
     "\n" #
     "## Units and encoding\n" #
     "- Timestamps are signed nanoseconds since the Unix epoch (`Int`).\n" #
@@ -46,7 +46,7 @@ mixin () {
     "\n" #
     "## Errors and retry safety\n" #
     "- `AdminError` variants: `#invalidPin`, `#invalidUrl`, `#downloadFailed`, `#parseFailed`, `#tooLarge`, `#emptyPlaylist`, `#invalidM3uContent`, `#invalidXtreamUrl`, `#xtreamAuthFailed`, `#xtreamUnreachable`, `#listNotFound`, `#tooManyLists`.\n" #
-    "- The PIN is validated first on every admin write; a wrong PIN never mutates state.\n" #
+    "- Administrative write methods do not validate a PIN.\n" #
     "- `savePlaylist` replaces the `#m3uUrl` list; `refreshXtreamList` replaces that list's channels; `changePin` sets the new PIN — all idempotent in effect.\n" #
     "- `addM3uList` and `addXtreamList` create a new list each call; retrying after a success creates a duplicate list, so only retry after an error.\n" #
     "- `deleteList` is idempotent in effect: deleting an already-removed list returns `#err(#listNotFound)` and changes nothing.\n" #
