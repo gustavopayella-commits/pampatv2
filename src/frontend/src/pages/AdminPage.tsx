@@ -14,7 +14,7 @@ import {
   useRefreshXtreamList,
   useSavePlaylist,
 } from "@/hooks/useQueries";
-import { formatDateTime } from "@/lib/time";
+import { formatDateTime } from "@/lib/time";\nimport { useBackendActor } from "@/hooks/useBackendActor";\nimport { Button } from "@/components/ui/button";
 
 export default function AdminPage() {
   // PIN deshabilitado: se conserva una cadena vacía por compatibilidad con las llamadas existentes.
@@ -48,6 +48,26 @@ export default function AdminPage() {
           </div>
         </header>
 
+        {!backend.actor ? (
+          <section className="rounded-xl border border-border bg-card p-6">
+            <h2 className="text-xl font-semibold">Conectando con el backend</h2>
+            <p className="mt-2 text-muted-foreground">
+              {backend.isFetching
+                ? "Esperá unos segundos mientras se establece la conexión."
+                : "No se pudo inicializar el backend. Verificá que esté publicado junto con el frontend."}
+            </p>
+            {backend.error && (
+              <p className="mt-3 break-words text-sm text-destructive">
+                Detalle: {backend.error instanceof Error ? backend.error.message : String(backend.error)}
+              </p>
+            )}
+            {!backend.isFetching && (
+              <Button type="button" className="mt-4" onClick={() => void backend.retry()}>
+                Reintentar conexión
+              </Button>
+            )}
+          </section>
+        ) : (
         <div className="flex flex-col gap-8">
             {summary.data && (
               <div
@@ -124,6 +144,7 @@ export default function AdminPage() {
               />
             </div>
         </div>
+        )}
       </div>
     </Layout>
   );
