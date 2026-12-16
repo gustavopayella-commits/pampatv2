@@ -19,11 +19,13 @@ import { useBackendActor } from "@/hooks/useBackendActor";
 import { Button } from "@/components/ui/button";
 
 export default function AdminPage() {
-  // PIN deshabilitado: se conserva una cadena vacía por compatibilidad con las llamadas existentes.
+  // PIN deshabilitado: se conserva una cadena vacía por compatibilidad.
   const pin = "";
+
   const backend = useBackendActor();
   const summary = useCatalogSummary();
   const playlists = usePlaylists();
+
   const savePlaylist = useSavePlaylist();
   const addM3uList = useAddM3uList();
   const addXtreamList = useAddXtreamList();
@@ -45,6 +47,7 @@ export default function AdminPage() {
             <p className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">
               Panel de administración
             </p>
+
             <h1 className="font-display text-3xl font-bold tracking-tight md:text-4xl">
               Administración
             </h1>
@@ -53,25 +56,37 @@ export default function AdminPage() {
 
         {!backend.actor ? (
           <section className="rounded-xl border border-border bg-card p-6">
-            <h2 className="text-xl font-semibold">Conectando con el backend</h2>
+            <h2 className="text-xl font-semibold">
+              Conectando con el backend
+            </h2>
+
             <p className="mt-2 text-muted-foreground">
               {backend.isFetching
                 ? "Esperá unos segundos mientras se establece la conexión."
                 : "No se pudo inicializar el backend. Verificá que esté publicado junto con el frontend."}
             </p>
+
             {backend.error && (
               <p className="mt-3 break-words text-sm text-destructive">
-                Detalle: {backend.error instanceof Error ? backend.error.message : String(backend.error)}
+                Detalle:{" "}
+                {backend.error instanceof Error
+                  ? backend.error.message
+                  : String(backend.error)}
               </p>
             )}
+
             {!backend.isFetching && (
-              <Button type="button" className="mt-4" onClick={() => void backend.retry()}>
+              <Button
+                type="button"
+                className="mt-4"
+                onClick={() => void backend.retry()}
+              >
                 Reintentar conexión
               </Button>
             )}
           </section>
         ) : (
-        <div className="flex flex-col gap-8">
+          <div className="flex flex-col gap-8">
             {summary.data && (
               <div
                 className="flex flex-wrap items-center gap-x-8 gap-y-2 rounded-lg border border-border bg-card/60 px-6 py-4 font-mono text-sm text-muted-foreground"
@@ -83,18 +98,21 @@ export default function AdminPage() {
                     {Number(summary.data.channelCount)}
                   </strong>
                 </span>
+
                 <span>
                   Categorías:{" "}
                   <strong className="text-foreground">
                     {Number(summary.data.categoryCount)}
                   </strong>
                 </span>
+
                 <span>
                   Guía:{" "}
                   <strong className="text-foreground">
                     {summary.data.hasGuide ? "sí" : "no"}
                   </strong>
                 </span>
+
                 {summary.data.lastUpdated !== undefined && (
                   <span>
                     Actualizado:{" "}
@@ -125,14 +143,18 @@ export default function AdminPage() {
               lists={playlists.data ?? []}
               isLoading={playlists.isLoading}
               onDelete={(input) => deleteList.mutateAsync(input)}
-              onRefresh={(input) => refreshXtreamList.mutateAsync(input)}
+              onRefresh={(input) =>
+                refreshXtreamList.mutateAsync(input)
+              }
               isDeleting={deleteList.isPending}
               isRefreshing={refreshXtreamList.isPending}
               onPinRejected={handlePinRejected}
             />
 
             <PlaylistForm
-              onSave={(config) => savePlaylist.mutateAsync({ pin, config })}
+              onSave={(config) =>
+                savePlaylist.mutateAsync({ pin, config })
+              }
               isSaving={savePlaylist.isPending}
               onPinRejected={handlePinRejected}
             />
@@ -141,12 +163,14 @@ export default function AdminPage() {
               <GuideRefreshSection
                 pin={pin}
                 hasGuide={hasGuide}
-                onRefresh={(guidePin) => refreshGuide.mutateAsync(guidePin)}
+                onRefresh={(guidePin) =>
+                  refreshGuide.mutateAsync(guidePin)
+                }
                 isRefreshing={refreshGuide.isPending}
                 onPinRejected={handlePinRejected}
               />
             </div>
-        </div>
+          </div>
         )}
       </div>
     </Layout>
