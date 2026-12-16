@@ -1,9 +1,0 @@
-
-{
-  "appId": "com.pampatv.app",
-  "appName": "PampaTV",
-  "webDir": "dist",
-  "server": {
-    "androidScheme": "https"
-  }
-}
