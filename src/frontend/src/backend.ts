@@ -42,6 +42,34 @@ function summary(s=load()):CatalogSummary{const channels=s.lists.reduce((n,l)=>n
 function okPin():boolean{return true}
 function parseXmltv(xml:string):Record<string,EpgProgramme[]>{const doc=new DOMParser().parseFromString(xml,"application/xml");const result:Record<string,EpgProgramme[]>={};for(const n of Array.from(doc.querySelectorAll("programme"))){const id=n.getAttribute("channel")||"";const parse=(v:string|null)=>{if(!v)return 0;const m=v.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/);return m?Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6]):Date.parse(v)};const p={title:n.querySelector("title")?.textContent||"Sin título",description:n.querySelector("desc")?.textContent||"",channelTvgId:id,start:BigInt(parse(n.getAttribute("start")))*1000000n,stop:BigInt(parse(n.getAttribute("stop")))*1000000n};(result[id]??=[]).push(p);}return result}
 async function fetchText(url:string){const r=await fetch(url);if(!r.ok)throw new Error(`HTTP ${r.status}`);return r.text()}
+
+/** Agrega la lista argentina incluida en la app la primera vez que se inicia. */
+export async function initializeDefaultPlaylist(): Promise<void> {
+  const DEFAULT_LIST_ID = "2026121701";
+  const current = load();
+  if (current.lists.some((list) => list.id === DEFAULT_LIST_ID)) return;
+  try {
+    const response = await fetch(`${import.meta.env.BASE_URL}Canales_Argentina.m3u8`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const content = await response.text();
+    const channels = parseM3u(content);
+    if (channels.length === 0) throw new Error("La lista incluida no contiene canales válidos");
+    const latest = load();
+    if (latest.lists.some((list) => list.id === DEFAULT_LIST_ID)) return;
+    latest.lists.unshift({
+      id: DEFAULT_LIST_ID,
+      name: "Canales de Argentina",
+      kind: ListKind.m3uFile,
+      serverUrl: "",
+      channels,
+      updated: Date.now(),
+    });
+    save(latest);
+  } catch (error) {
+    console.warn("No se pudo cargar la lista argentina incluida:", error);
+  }
+}
+
 export const localBackend={
  async getCatalogSummary(){return summary()},
  async listCategories(listId:ListId|null){const ch=allChannels().filter(c=>listId===null||c.listId===listId);const m=new Map<string,Category>();for(const c of ch){const key=`${c.listId}:${c.categoryName}`;const old=m.get(key);if(old)old.channelCount++;else m.set(key,{id:c.categoryId,name:c.categoryName,channelCount:1n,listId:c.listId});}return [...m.values()]},
