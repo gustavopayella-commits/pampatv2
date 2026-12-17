@@ -1,0 +1,170 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/assets/fonts/SpaceGrotesk.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Satoshi";
+  src: url("/assets/fonts/Satoshi.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  src: url("/assets/fonts/GeistMono.woff2") format("woff2");
+  font-display: swap;
+}
+
+@layer base {
+  :root {
+    --font-display: "Space Grotesk";
+    --font-body: "Satoshi";
+    --font-mono: "Geist Mono";
+    --radius: 0.5rem;
+
+    --background: 0.99 0.004 60;
+    --foreground: 0.18 0.01 50;
+    --card: 1 0 0;
+    --card-foreground: 0.18 0.01 50;
+    --popover: 1 0 0;
+    --popover-foreground: 0.18 0.01 50;
+
+    --primary: 0.6 0.19 40;
+    --primary-foreground: 0.99 0.004 60;
+
+    --secondary: 0.95 0.006 60;
+    --secondary-foreground: 0.28 0.01 50;
+    --muted: 0.95 0.006 60;
+    --muted-foreground: 0.5 0.01 50;
+
+    --accent: 0.6 0.19 40;
+    --accent-foreground: 0.99 0.004 60;
+
+    --destructive: 0.55 0.22 25;
+    --destructive-foreground: 0.99 0.004 60;
+
+    --success: 0.55 0.15 150;
+    --success-foreground: 0.99 0.004 60;
+    --warning: 0.72 0.15 75;
+    --warning-foreground: 0.18 0.01 75;
+
+    --border: 0.9 0.006 60;
+    --input: 0.9 0.006 60;
+    --ring: 0.6 0.19 40;
+
+    --chart-1: 0.65 0.19 40;
+    --chart-2: 0.6 0.12 185;
+    --chart-3: 0.5 0.1 260;
+    --chart-4: 0.83 0.17 84;
+    --chart-5: 0.77 0.17 70;
+
+    --sidebar: 0.97 0.005 60;
+    --sidebar-foreground: 0.18 0.01 50;
+    --sidebar-primary: 0.6 0.19 40;
+    --sidebar-primary-foreground: 0.99 0.004 60;
+    --sidebar-accent: 0.93 0.006 60;
+    --sidebar-accent-foreground: 0.28 0.01 50;
+    --sidebar-border: 0.9 0.006 60;
+    --sidebar-ring: 0.6 0.19 40;
+  }
+
+  .dark {
+    --background: 0.14 0.006 50;
+    --foreground: 0.95 0.005 60;
+    --card: 0.19 0.007 50;
+    --card-foreground: 0.95 0.005 60;
+    --popover: 0.22 0.008 50;
+    --popover-foreground: 0.95 0.005 60;
+
+    --primary: 0.75 0.16 55;
+    --primary-foreground: 0.14 0.006 50;
+
+    --secondary: 0.24 0.008 50;
+    --secondary-foreground: 0.9 0.005 60;
+    --muted: 0.24 0.008 50;
+    --muted-foreground: 0.62 0.008 55;
+
+    --accent: 0.75 0.16 55;
+    --accent-foreground: 0.14 0.006 50;
+
+    --destructive: 0.62 0.2 25;
+    --destructive-foreground: 0.14 0.006 50;
+
+    --success: 0.72 0.16 150;
+    --success-foreground: 0.14 0.006 50;
+    --warning: 0.8 0.15 78;
+    --warning-foreground: 0.14 0.006 78;
+
+    --border: 0.3 0.008 50;
+    --input: 0.3 0.008 50;
+    --ring: 0.75 0.16 55;
+
+    --chart-1: 0.75 0.16 55;
+    --chart-2: 0.7 0.17 162;
+    --chart-3: 0.77 0.19 70;
+    --chart-4: 0.63 0.2 304;
+    --chart-5: 0.65 0.25 16;
+
+    --sidebar: 0.17 0.007 50;
+    --sidebar-foreground: 0.95 0.005 60;
+    --sidebar-primary: 0.75 0.16 55;
+    --sidebar-primary-foreground: 0.14 0.006 50;
+    --sidebar-accent: 0.24 0.008 50;
+    --sidebar-accent-foreground: 0.9 0.005 60;
+    --sidebar-border: 0.3 0.008 50;
+    --sidebar-ring: 0.75 0.16 55;
+  }
+
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-body antialiased;
+  }
+}
+
+@layer utilities {
+  .transition-smooth {
+    transition-property: color, background-color, border-color,
+      text-decoration-color, fill, stroke, outline-color, opacity, box-shadow,
+      transform, filter, backdrop-filter;
+    transition-duration: 0.3s;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* TV focus ring — reads from 3 metres: thick accent ring + glow + lift */
+  .focus-tv {
+    outline: none;
+  }
+  .focus-tv:focus-visible {
+    outline: 3px solid oklch(var(--ring));
+    outline-offset: 3px;
+    box-shadow: 0 0 0 6px oklch(var(--ring) / 0.22), 0 18px 40px -12px
+      oklch(0 0 0 / 0.55);
+    transform: scale(1.03);
+    z-index: 1;
+  }
+
+  /* Cinematic top-down vignette for the app shell */
+  .bg-cinema {
+    background-image: radial-gradient(
+        120% 80% at 50% -10%,
+        oklch(var(--primary) / 0.07) 0%,
+        transparent 60%
+      ),
+      linear-gradient(
+        180deg,
+        oklch(var(--background)) 0%,
+        oklch(0.11 0.006 50) 100%
+      );
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+}
