@@ -1,0 +1,8 @@
+{
+  "name": "pampatv-independent",
+  "type": "module",
+  "scripts": {
+    "build": "npm --prefix src/frontend run build"
+  },
+  "private": true
+}
