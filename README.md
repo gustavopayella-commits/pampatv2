@@ -1,30 +1,25 @@
-# PampaTV independiente
+# PampaTV independiente para Android
 
-PampaTV es una aplicación web estática: no usa Caffeine, Internet Computer, canisters, backend central ni VPS.
+Proyecto React convertido a aplicación Android mediante Capacitor. No utiliza Caffeine, Internet Computer, Motoko ni un VPS. Las listas, favoritos y ajustes se guardan localmente en el dispositivo de cada usuario.
 
-## Datos por usuario
+## Generar APK con GitHub Actions
 
-Cada persona administra sus propias listas desde su navegador/dispositivo. Los datos se guardan localmente en el navegador y no se comparten ni sincronizan entre usuarios o dispositivos. Si se borran los datos del sitio o del navegador, las listas guardadas pueden perderse.
+1. Subí todo el contenido de este repositorio a GitHub (rama `main` o `master`).
+2. Abrí la pestaña **Actions**.
+3. Ejecutá **PampaTV Android APK** con **Run workflow**, o hacé un push a la rama principal.
+4. Al finalizar, abrí la ejecución y descargá el artefacto **PampaTV-APK**.
+5. Dentro del ZIP del artefacto estará `app-debug.apk`, listo para instalar en Android.
 
-## Fuentes compatibles
+Este workflow genera únicamente APK de depuración instalable. No genera AAB ni publica en GitHub Pages.
 
-- **Archivo M3U/M3U8:** se procesa localmente; recomendado para evitar restricciones CORS.
-- **URL M3U y guía XMLTV:** el servidor de origen debe permitir solicitudes desde el dominio de PampaTV mediante CORS.
-- **Xtream Codes:** el servidor del proveedor debe permitir solicitudes desde el navegador mediante CORS. Las credenciales se almacenan localmente en el dispositivo.
+## Arquitectura
 
-Una web estática no puede actuar como proxy para proveedores que bloquean CORS. En esos casos se necesita que el proveedor habilite CORS o un proxy externo, que este proyecto no incluye.
+- React + Vite + Capacitor Android.
+- Almacenamiento local en el dispositivo.
+- Listas M3U/M3U8 y Xtream Codes desde la interfaz.
+- HLS.js para reproducción HLS.
+- Cada instalación conserva sus propios datos locales.
 
-## Desarrollo local
+## Consideraciones
 
-```bash
-cd src/frontend
-npm install
-npm run dev
-npm run build
-```
-
-## Publicar gratis en GitHub Pages
-
-1. Subí el repositorio a GitHub en la rama `main`.
-2. En **Settings → Pages**, seleccioná **GitHub Actions** como fuente.
-3. Hacé push a `main`; el workflow `.github/workflows/deploy-pages.yml` compila y publica `src/frontend/dist`.
+Las listas remotas, EPG y servidores Xtream pueden requerir que el proveedor permita solicitudes desde el dispositivo. La compatibilidad depende del formato y de las restricciones del proveedor. El proyecto no incluye ni distribuye listas o señales de terceros.
