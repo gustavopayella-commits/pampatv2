@@ -1,0 +1,9 @@
+{
+  "appId": "com.pampatv.app",
+  "appName": "PampaTV",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true
+  }
+}
