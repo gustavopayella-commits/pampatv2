@@ -1,0 +1,63 @@
+name: PaMpATv Build (Android APK & Web)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      build_release:
+        description: "Compilar APK Release además de Debug"
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK (API 35)
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK Platform 35 & Build Tools
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Setup Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Build Debug APKs
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Upload Debug APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: PaMpATv-Debug-APKs
+          path: android/app/build/outputs/apk/debug/*.apk
+
+      - name: Build Release APKs (Optional)
+        if: ${{ github.event.inputs.build_release == 'true' }}
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Upload Release APKs
+        if: ${{ github.event.inputs.build_release == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: PaMpATv-Release-APKs
+          path: android/app/build/outputs/apk/release/*.apk
