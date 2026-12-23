@@ -29,13 +29,17 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Android SDK (API 35)
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK Platform 35 & Build Tools
+      - name: Accept Android SDK Licenses & Install API 35
         run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager)"
+          fi
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
 
       - name: Setup Gradle 8.10.2
         uses: gradle/actions/setup-gradle@v4
