@@ -1,6 +1,0 @@
-{
-  "name": "PaMpATv",
-  "description": "PaMpATv — Reproductor IPTV universal futurista para Android TV, TV Box, tablets y móviles con soporte M3U/M3U8, Xtream Codes, EPG XMLTV, búfer inteligente y descarga del proyecto Kotlin/Jetpack Compose en ZIP.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
