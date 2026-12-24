@@ -3,7 +3,11 @@ package com.pampatv.player.ui.screens
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -11,11 +15,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -50,7 +52,9 @@ import com.pampatv.player.data.local.ChannelEntity
 import com.pampatv.player.data.remote.BufferProfile
 import com.pampatv.player.player.ActiveEngine
 import com.pampatv.player.player.UniversalPlayerEngine
+import com.pampatv.player.ui.components.tvFocusBorder
 import com.pampatv.player.ui.theme.PampaColors
+import kotlinx.coroutines.delay
 import org.videolan.libvlc.util.VLCVideoLayout
 
 @Composable
@@ -60,15 +64,40 @@ fun PlayerScreen(
     bufferProfile: BufferProfile,
     onSelectChannel: (ChannelEntity) -> Unit,
     onClose: () -> Unit,
-    onRecordHistory: (ChannelEntity, String) -> Unit
+    onRecordHistory: (ChannelEntity, String) -> Unit,
+    onDrawerStateChange: (Boolean) -> Unit = {},
+    controlsVisibleTick: Int = 0
 ) {
     val context = LocalContext.current
     val engine = remember { UniversalPlayerEngine(context) }
     val telemetry by engine.telemetry.collectAsState()
     var showDrawer by remember { mutableStateOf(false) }
     var showTechInfo by remember { mutableStateOf(true) }
+    var showZapOsd by remember { mutableStateOf(true) }
+
+    val currentIndex = remember(allChannels, channel.id) {
+        allChannels.indexOfFirst { it.id == channel.id }.coerceAtLeast(0)
+    }
+
+    val switchRelative: (Int) -> Unit = { delta ->
+        if (allChannels.size > 1) {
+            val nextIdx = (currentIndex + delta + allChannels.size) % allChannels.size
+            onSelectChannel(allChannels[nextIdx])
+        }
+    }
+
+    LaunchedEffect(showDrawer) {
+        onDrawerStateChange(showDrawer)
+    }
+
+    LaunchedEffect(controlsVisibleTick) {
+        if (controlsVisibleTick > 0) {
+            showTechInfo = !showTechInfo
+        }
+    }
 
     LaunchedEffect(channel.id) {
+        showZapOsd = true
         engine.play(
             url = channel.streamUrl,
             buffer = bufferProfile,
@@ -78,10 +107,15 @@ fun PlayerScreen(
             userAgent = channel.userAgent
         )
         onRecordHistory(channel, "MEDIA3")
+        delay(3000L)
+        showZapOsd = false
     }
 
     DisposableEffect(Unit) {
-        onDispose { engine.release() }
+        onDispose {
+            onDrawerStateChange(false)
+            engine.release()
+        }
     }
 
     BackHandler(enabled = showDrawer) {
@@ -154,28 +188,110 @@ fun PlayerScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(
+                        onClick = { switchRelative(1) },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = PampaColors.SurfaceElevated),
+                        modifier = Modifier.tvFocusBorder(cornerRadiusDp = 12)
+                    ) { Text("▲ CH+", color = PampaColors.NeonGreen, fontSize = 12.sp, maxLines = 1) }
+                    Button(
+                        onClick = { switchRelative(-1) },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = PampaColors.SurfaceElevated),
+                        modifier = Modifier.tvFocusBorder(cornerRadiusDp = 12)
+                    ) { Text("▼ CH-", color = PampaColors.NeonGreen, fontSize = 12.sp, maxLines = 1) }
+                    Button(
                         onClick = {
                             val next = if (telemetry.activeEngine == ActiveEngine.MEDIA3) ActiveEngine.LIBVLC else ActiveEngine.MEDIA3
                             engine.switchEngine(next)
                         },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = PampaColors.SurfaceElevated)
-                    ) { Text("Motor", color = PampaColors.NeonGreen, fontSize = 12.sp, maxLines = 1) }
+                        colors = ButtonDefaults.buttonColors(containerColor = PampaColors.SurfaceElevated),
+                        modifier = Modifier.tvFocusBorder(cornerRadiusDp = 12)
+                    ) { Text("Motor", color = PampaColors.ElectricBlue, fontSize = 12.sp, maxLines = 1) }
                     Button(
                         onClick = { engine.reconnect() },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = PampaColors.SurfaceElevated)
+                        colors = ButtonDefaults.buttonColors(containerColor = PampaColors.SurfaceElevated),
+                        modifier = Modifier.tvFocusBorder(cornerRadiusDp = 12)
                     ) { Text("Reconectar", color = PampaColors.TextPrimary, fontSize = 12.sp, maxLines = 1) }
                     Button(
                         onClick = { showDrawer = !showDrawer },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = PampaColors.SurfaceElevated)
+                        colors = ButtonDefaults.buttonColors(containerColor = PampaColors.SurfaceElevated),
+                        modifier = Modifier.tvFocusBorder(cornerRadiusDp = 12)
                     ) { Text("Canales", color = PampaColors.TextPrimary, fontSize = 12.sp, maxLines = 1) }
                     Button(
                         onClick = onClose,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = PampaColors.Danger)
+                        colors = ButtonDefaults.buttonColors(containerColor = PampaColors.Danger),
+                        modifier = Modifier.tvFocusBorder(cornerRadiusDp = 12)
                     ) { Text("Salir", color = Color.White, fontSize = 12.sp, maxLines = 1) }
+                }
+            }
+        }
+
+        // Banner OSD flotante de zapping con flechas arriba/abajo
+        AnimatedVisibility(
+            visible = showZapOsd && !showDrawer,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .systemBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 20.dp)
+        ) {
+            val osdShape = RoundedCornerShape(16.dp)
+            Row(
+                modifier = Modifier
+                    .clip(osdShape)
+                    .background(Color(0xE605080D))
+                    .border(1.5.dp, PampaColors.NeonGreen.copy(alpha = 0.55f), osdShape)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(PampaColors.NeonGreen.copy(alpha = 0.16f))
+                        .border(1.dp, PampaColors.NeonGreen.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "${currentIndex + 1}",
+                        color = PampaColors.NeonGreen,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = "/${allChannels.size.coerceAtLeast(1)}",
+                        color = PampaColors.TextMuted,
+                        fontSize = 10.sp
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = channel.name,
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${channel.groupTitle.ifBlank { "General" }} · ${channel.protocol}",
+                        color = PampaColors.TextMuted,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "▲ Arriba: Siguiente · ▼ Abajo: Anterior",
+                        color = PampaColors.ElectricBlue,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium
+                    )
                 }
             }
         }
@@ -198,6 +314,7 @@ fun PlayerScreen(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
                             .background(if (item.id == channel.id) PampaColors.BrandTeal.copy(alpha = 0.25f) else PampaColors.SurfaceElevated)
+                            .tvFocusBorder(cornerRadiusDp = 10, highlightBackground = true)
                             .clickable {
                                 onSelectChannel(item)
                                 showDrawer = false
@@ -229,13 +346,15 @@ fun PlayerScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
                         onClick = { engine.switchEngine(altEngine, failover = true) },
-                        colors = ButtonDefaults.buttonColors(containerColor = PampaColors.NeonGreen)
+                        colors = ButtonDefaults.buttonColors(containerColor = PampaColors.NeonGreen),
+                        modifier = Modifier.tvFocusBorder(cornerRadiusDp = 12)
                     ) {
                         Text(altLabel, color = PampaColors.DeepBlack, fontSize = 12.sp, maxLines = 1)
                     }
                     Button(
                         onClick = onClose,
-                        colors = ButtonDefaults.buttonColors(containerColor = PampaColors.SurfaceElevated)
+                        colors = ButtonDefaults.buttonColors(containerColor = PampaColors.SurfaceElevated),
+                        modifier = Modifier.tvFocusBorder(cornerRadiusDp = 12)
                     ) {
                         Text("Volver", color = PampaColors.TextPrimary, fontSize = 12.sp, maxLines = 1)
                     }
