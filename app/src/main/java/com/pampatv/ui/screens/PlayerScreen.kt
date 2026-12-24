@@ -2,11 +2,14 @@ package com.pampatv.player.ui.screens
 
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -14,9 +17,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -35,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -77,7 +84,16 @@ fun PlayerScreen(
         onDispose { engine.release() }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    BackHandler(enabled = showDrawer) {
+        showDrawer = false
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .clickable { showTechInfo = !showTechInfo }
+    ) {
         if (telemetry.activeEngine == ActiveEngine.MEDIA3 && engine.exoPlayer != null) {
             AndroidView(
                 factory = { ctx ->
@@ -103,45 +119,63 @@ fun PlayerScreen(
             )
         }
 
-        // Barra superior de información técnica
+        // Barra superior responsive (móvil vertical y TV horizontal)
         if (showTechInfo) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xAA05070A))
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                    .background(Color(0xCC05070A))
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
                     .align(Alignment.TopStart),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Column {
-                    Text(channel.name, color = PampaColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "${telemetry.activeEngine.name} · ${channel.protocol} · ${channel.videoCodec}/${channel.audioCodec} · ${telemetry.resolution} · Búfer ${bufferProfile.minBufferMs}ms",
+                        channel.name,
+                        color = PampaColors.TextPrimary,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "${telemetry.activeEngine.name} · ${channel.protocol} · ${channel.videoCodec}/${channel.audioCodec} · ${telemetry.resolution} · ${bufferProfile.minBufferMs}ms",
                         color = PampaColors.ElectricBlue,
-                        fontSize = 12.sp
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Button(
                         onClick = {
                             val next = if (telemetry.activeEngine == ActiveEngine.MEDIA3) ActiveEngine.LIBVLC else ActiveEngine.MEDIA3
                             engine.switchEngine(next)
                         },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = PampaColors.SurfaceElevated)
-                    ) { Text("Cambiar motor", color = PampaColors.NeonGreen) }
+                    ) { Text("Motor", color = PampaColors.NeonGreen, fontSize = 12.sp, maxLines = 1) }
                     Button(
                         onClick = { engine.reconnect() },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = PampaColors.SurfaceElevated)
-                    ) { Text("Reconectar", color = PampaColors.TextPrimary) }
+                    ) { Text("Reconectar", color = PampaColors.TextPrimary, fontSize = 12.sp, maxLines = 1) }
                     Button(
                         onClick = { showDrawer = !showDrawer },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = PampaColors.SurfaceElevated)
-                    ) { Text("Canales", color = PampaColors.TextPrimary) }
+                    ) { Text("Canales", color = PampaColors.TextPrimary, fontSize = 12.sp, maxLines = 1) }
                     Button(
                         onClick = onClose,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = PampaColors.Danger)
-                    ) { Text("Salir", color = Color.White) }
+                    ) { Text("Salir", color = Color.White, fontSize = 12.sp, maxLines = 1) }
                 }
             }
         }
@@ -151,8 +185,9 @@ fun PlayerScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .width(300.dp)
+                    .width(280.dp)
                     .background(Color(0xEE0B1017))
+                    .systemBarsPadding()
                     .align(Alignment.CenterEnd)
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -169,8 +204,8 @@ fun PlayerScreen(
                             }
                             .padding(12.dp)
                     ) {
-                        Text(item.name, color = PampaColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        Text("${item.groupTitle} · ${item.protocol}", color = PampaColors.TextMuted, fontSize = 11.sp)
+                        Text(item.name, color = PampaColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${item.groupTitle} · ${item.protocol}", color = PampaColors.TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -178,18 +213,32 @@ fun PlayerScreen(
 
         // Estado de error / búfer
         if (telemetry.errorMessage != null) {
+            val altEngine = if (telemetry.activeEngine == ActiveEngine.LIBVLC) ActiveEngine.MEDIA3 else ActiveEngine.LIBVLC
+            val altLabel = if (altEngine == ActiveEngine.MEDIA3) "Probar con Media3" else "Probar con LibVLC"
             Column(
                 modifier = Modifier
                     .align(Alignment.Center)
+                    .padding(horizontal = 24.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xDD0B1017))
+                    .background(Color(0xEE0B1017))
                     .padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(telemetry.errorMessage ?: "", color = PampaColors.Danger, fontSize = 14.sp)
-                Spacer(modifier = Modifier.height(10.dp))
-                Button(onClick = { engine.switchEngine(ActiveEngine.LIBVLC, failover = true) }) {
-                    Text("Probar con LibVLC")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = { engine.switchEngine(altEngine, failover = true) },
+                        colors = ButtonDefaults.buttonColors(containerColor = PampaColors.NeonGreen)
+                    ) {
+                        Text(altLabel, color = PampaColors.DeepBlack, fontSize = 12.sp, maxLines = 1)
+                    }
+                    Button(
+                        onClick = onClose,
+                        colors = ButtonDefaults.buttonColors(containerColor = PampaColors.SurfaceElevated)
+                    ) {
+                        Text("Volver", color = PampaColors.TextPrimary, fontSize = 12.sp, maxLines = 1)
+                    }
                 }
             }
         }
