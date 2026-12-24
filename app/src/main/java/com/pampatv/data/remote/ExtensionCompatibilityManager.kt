@@ -30,8 +30,8 @@ object ExtensionCompatibilityManager {
         OfficialExtension(
             id = "libvlc",
             name = "LibVLC Universal Engine",
-            version = "3.7.8",
-            mavenCoordinate = "org.videolan.android:libvlc-all:3.7.8",
+            version = "3.6.5",
+            mavenCoordinate = "org.videolan.android:libvlc-all:3.6.5",
             repository = "Maven Central",
             sha256Verified = true,
             purpose = "Motor alternativo para MKV, MPEG-2, AC3, EAC3 y DTS."
