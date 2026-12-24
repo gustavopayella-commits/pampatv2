@@ -3,28 +3,108 @@ package com.pampatv.player
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.pampatv.player.data.local.ChannelEntity
 import com.pampatv.player.data.remote.BufferPreset
 import com.pampatv.player.data.remote.SmartConnectionManager
+import com.pampatv.player.ui.components.CrumpledPaperSplash
+import com.pampatv.player.ui.components.tvFocusBorder
 import com.pampatv.player.ui.screens.AdminPanelScreen
 import com.pampatv.player.ui.screens.ChannelListScreen
 import com.pampatv.player.ui.screens.EpgGuideScreen
-import com.pampatv.player.ui.screens.HomeScreen
 import com.pampatv.player.ui.screens.PlayerScreen
 import com.pampatv.player.ui.screens.SettingsScreen
+import com.pampatv.player.ui.theme.PampaColors
 import com.pampatv.player.ui.theme.PampaTvTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private data class NavEntry(
+    val route: String,
+    val label: String,
+    val icon: ImageVector
+)
+
+private val NAV_ENTRIES = listOf(
+    NavEntry("live", "TV en vivo", Icons.Rounded.LiveTv),
+    NavEntry("favorites", "Favoritos", Icons.Rounded.Favorite),
+    NavEntry("history", "Historial", Icons.Rounded.History),
+    NavEntry("categories", "Categorías", Icons.Rounded.GridView),
+    NavEntry("admin", "Admin listas", Icons.Rounded.FolderOpen),
+    NavEntry("settings", "Configuración", Icons.Rounded.Settings)
+)
 
 class MainActivity : ComponentActivity() {
     private var onChannelUp: (() -> Unit)? = null
     private var onChannelDown: (() -> Unit)? = null
+    private var onToggleMenu: (() -> Unit)? = null
+    private var onOpenCategories: (() -> Unit)? = null
+    private var isPlayerOpen: Boolean = false
+    private var isPlayerDrawerOpen: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,16 +121,42 @@ class MainActivity : ComponentActivity() {
                 val favorites by repository.favorites.collectAsState(initial = emptyList())
                 val history by repository.history.collectAsState(initial = emptyList())
                 val epgPrograms by repository.epgPrograms.collectAsState(initial = emptyList())
+                val initialSyncDone by app.initialSyncDone.collectAsState()
+                val isSyncing by app.isSyncing.collectAsState()
+                val syncStatusMessage by app.syncStatusMessage.collectAsState()
 
-                var route by remember { mutableStateOf("home") }
+                var minSplashElapsed by remember { mutableStateOf(false) }
+                var safetyTimedOut by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    delay(1100L)
+                    minSplashElapsed = true
+                }
+                LaunchedEffect(Unit) {
+                    delay(12000L)
+                    safetyTimedOut = true
+                }
+                val showSplash = !safetyTimedOut && (!minSplashElapsed || !initialSyncDone)
+
+                var route by remember { mutableStateOf("live") }
+                var searchQuery by remember { mutableStateOf("") }
+                var mobileDrawerOpen by remember { mutableStateOf(false) }
                 var activeChannel by remember { mutableStateOf<ChannelEntity?>(null) }
+                var playerDrawerOpen by remember { mutableStateOf(false) }
                 var bufferPreset by remember {
                     mutableStateOf(
                         if (hardware.isLowRamDevice) BufferPreset.FAST else BufferPreset.BALANCED
                     )
                 }
 
-                // Enlazar teclas físicas CH+ y CH- del control remoto
+                isPlayerOpen = activeChannel != null
+                isPlayerDrawerOpen = playerDrawerOpen
+
+                val navigateTo: (String) -> Unit = { target ->
+                    route = target
+                    mobileDrawerOpen = false
+                }
+
+                // Enlazar teclas físicas CH+, CH-, PAGE y MENU del control remoto
                 onChannelUp = {
                     val cur = activeChannel
                     if (cur != null && channels.isNotEmpty()) {
@@ -65,6 +171,24 @@ class MainActivity : ComponentActivity() {
                         activeChannel = channels[(idx - 1 + channels.size).mod(channels.size)]
                     }
                 }
+                onToggleMenu = {
+                    if (activeChannel == null) {
+                        mobileDrawerOpen = !mobileDrawerOpen
+                    }
+                }
+                onOpenCategories = {
+                    if (activeChannel == null) {
+                        navigateTo("categories")
+                    }
+                }
+
+                BackHandler(enabled = activeChannel != null || mobileDrawerOpen || route != "live") {
+                    when {
+                        activeChannel != null -> activeChannel = null
+                        mobileDrawerOpen -> mobileDrawerOpen = false
+                        route != "live" -> route = "live"
+                    }
+                }
 
                 val current = activeChannel
                 if (current != null) {
@@ -73,94 +197,534 @@ class MainActivity : ComponentActivity() {
                         allChannels = channels,
                         bufferProfile = SmartConnectionManager.presetProfile(bufferPreset, hardware.isLowRamDevice),
                         onSelectChannel = { activeChannel = it },
-                        onClose = { activeChannel = null },
+                        onClose = {
+                            playerDrawerOpen = false
+                            activeChannel = null
+                        },
                         onRecordHistory = { ch, eng ->
                             scope.launch { repository.recordHistory(ch, eng) }
-                        }
+                        },
+                        onDrawerStateChange = { open -> playerDrawerOpen = open }
                     )
                 } else {
-                    when (route) {
-                        "home" -> HomeScreen(
-                            hardware = hardware,
-                            liveCount = channels.count { it.contentKind == "LIVE" },
-                            vodCount = channels.count { it.contentKind == "MOVIE" },
-                            seriesCount = channels.count { it.contentKind == "SERIES" },
-                            favCount = favorites.size,
-                            playlistCount = playlists.size,
-                            onNavigate = { route = it }
-                        )
-                        "live" -> ChannelListScreen(
-                            title = "TV en vivo",
-                            channels = channels.filter { it.contentKind == "LIVE" },
-                            onPlayChannel = { activeChannel = it },
-                            onToggleFavorite = { ch -> scope.launch { repository.toggleFavorite(ch.id, !ch.isFavorite) } },
-                            onRemoveDuplicates = { scope.launch { repository.removeDuplicates() } },
-                            onBack = { route = "home" }
-                        )
-                        "movies" -> ChannelListScreen(
-                            title = "Películas",
-                            channels = channels.filter { it.contentKind == "MOVIE" },
-                            onPlayChannel = { activeChannel = it },
-                            onToggleFavorite = { ch -> scope.launch { repository.toggleFavorite(ch.id, !ch.isFavorite) } },
-                            onRemoveDuplicates = { scope.launch { repository.removeDuplicates() } },
-                            onBack = { route = "home" }
-                        )
-                        "series" -> ChannelListScreen(
-                            title = "Series",
-                            channels = channels.filter { it.contentKind == "SERIES" },
-                            onPlayChannel = { activeChannel = it },
-                            onToggleFavorite = { ch -> scope.launch { repository.toggleFavorite(ch.id, !ch.isFavorite) } },
-                            onRemoveDuplicates = { scope.launch { repository.removeDuplicates() } },
-                            onBack = { route = "home" }
-                        )
-                        "favorites" -> ChannelListScreen(
-                            title = "Favoritos",
-                            channels = favorites,
-                            onPlayChannel = { activeChannel = it },
-                            onToggleFavorite = { ch -> scope.launch { repository.toggleFavorite(ch.id, !ch.isFavorite) } },
-                            onRemoveDuplicates = { scope.launch { repository.removeDuplicates() } },
-                            onBack = { route = "home" }
-                        )
-                        "history" -> {
-                            val historyIds = history.map { it.channelId }.toSet()
-                            ChannelListScreen(
-                                title = "Historial",
-                                channels = channels.filter { it.id in historyIds },
-                                onPlayChannel = { activeChannel = it },
-                                onToggleFavorite = { ch -> scope.launch { repository.toggleFavorite(ch.id, !ch.isFavorite) } },
-                                onRemoveDuplicates = { scope.launch { repository.removeDuplicates() } },
-                                onBack = { route = "home" }
-                            )
+                    val sectionLabel = NAV_ENTRIES.firstOrNull { it.route == route }?.label ?: "PaMpA-TV"
+                    val playlistSummary = "${playlists.size} ${if (playlists.size == 1) "lista activa" else "listas activas"}"
+
+                    Box(modifier = Modifier.fillMaxSize()) {
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(PampaColors.DeepBlack)
+                            .systemBarsPadding()
+                    ) {
+                        val useSidebar = maxWidth >= 700.dp
+
+                        val contentPane: @Composable () -> Unit = {
+                            when (route) {
+                                "live" -> ChannelListScreen(
+                                    title = "TV en vivo",
+                                    channels = channels,
+                                    onPlayChannel = { activeChannel = it },
+                                    onToggleFavorite = { ch -> scope.launch { repository.toggleFavorite(ch.id, !ch.isFavorite) } },
+                                    onRemoveDuplicates = { scope.launch { repository.removeDuplicates() } },
+                                    onBack = { navigateTo("live") },
+                                    externalQuery = if (useSidebar) searchQuery else null,
+                                    showCategoryFilter = false,
+                                    onOpenAdmin = { navigateTo("admin") },
+                                    syncStatusMessage = syncStatusMessage,
+                                    isSyncing = isSyncing,
+                                    onRetrySync = { app.triggerPlaylistSync() }
+                                )
+                                "favorites" -> ChannelListScreen(
+                                    title = "Favoritos",
+                                    channels = favorites,
+                                    onPlayChannel = { activeChannel = it },
+                                    onToggleFavorite = { ch -> scope.launch { repository.toggleFavorite(ch.id, !ch.isFavorite) } },
+                                    onRemoveDuplicates = { scope.launch { repository.removeDuplicates() } },
+                                    onBack = { navigateTo("live") },
+                                    externalQuery = if (useSidebar) searchQuery else null,
+                                    showCategoryFilter = false,
+                                    onOpenAdmin = { navigateTo("live") }
+                                )
+                                "history" -> {
+                                    val historyIds = history.map { it.channelId }.toSet()
+                                    ChannelListScreen(
+                                        title = "Historial",
+                                        channels = channels.filter { it.id in historyIds },
+                                        onPlayChannel = { activeChannel = it },
+                                        onToggleFavorite = { ch -> scope.launch { repository.toggleFavorite(ch.id, !ch.isFavorite) } },
+                                        onRemoveDuplicates = { scope.launch { repository.removeDuplicates() } },
+                                        onBack = { navigateTo("live") },
+                                        externalQuery = if (useSidebar) searchQuery else null,
+                                        showCategoryFilter = false,
+                                        onOpenAdmin = { navigateTo("live") }
+                                    )
+                                }
+                                "categories" -> ChannelListScreen(
+                                    title = "Categorías",
+                                    channels = channels,
+                                    onPlayChannel = { activeChannel = it },
+                                    onToggleFavorite = { ch -> scope.launch { repository.toggleFavorite(ch.id, !ch.isFavorite) } },
+                                    onRemoveDuplicates = { scope.launch { repository.removeDuplicates() } },
+                                    onBack = { navigateTo("live") },
+                                    externalQuery = if (useSidebar) searchQuery else null,
+                                    showCategoryFilter = true,
+                                    onOpenAdmin = { navigateTo("admin") }
+                                )
+                                "epg" -> EpgGuideScreen(programs = epgPrograms, onBack = { navigateTo("live") })
+                                "admin" -> AdminPanelScreen(
+                                    authManager = authManager,
+                                    repository = repository,
+                                    onBack = { navigateTo("live") }
+                                )
+                                "settings" -> SettingsScreen(
+                                    hardware = hardware,
+                                    activePreset = bufferPreset,
+                                    onSelectPreset = { bufferPreset = it },
+                                    onBack = { navigateTo("live") }
+                                )
+                            }
                         }
-                        "epg" -> EpgGuideScreen(programs = epgPrograms, onBack = { route = "home" })
-                        "admin" -> AdminPanelScreen(
-                            authManager = authManager,
-                            repository = repository,
-                            onBack = { route = "home" }
+
+                        if (useSidebar) {
+                            // TV Box / Smart TV / Tablet: Persistent left sidebar matching web demo
+                            Row(modifier = Modifier.fillMaxSize()) {
+                                SidebarPanel(
+                                    activeRoute = route,
+                                    footerSubtitle = playlistSummary,
+                                    onSelect = navigateTo,
+                                    modifier = Modifier
+                                        .width(226.dp)
+                                        .fillMaxHeight()
+                                )
+                                Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                    TopAppHeader(
+                                        title = sectionLabel,
+                                        showMenuButton = false,
+                                        showSearch = true,
+                                        searchQuery = searchQuery,
+                                        onSearchChange = { searchQuery = it },
+                                        onOpenMenu = {},
+                                        onWatchTv = { navigateTo("live") }
+                                    )
+                                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                        contentPane()
+                                    }
+                                }
+                            }
+                        } else {
+                            // Portrait Phone: Top header + content + 4-tab bottom bar + slide-over drawer
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                Column(modifier = Modifier.fillMaxSize()) {
+                                    TopAppHeader(
+                                        title = sectionLabel,
+                                        showMenuButton = true,
+                                        showSearch = false,
+                                        searchQuery = searchQuery,
+                                        onSearchChange = { searchQuery = it },
+                                        onOpenMenu = { mobileDrawerOpen = true },
+                                        onWatchTv = { navigateTo("live") }
+                                    )
+                                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                        contentPane()
+                                    }
+                                    MobileBottomBar(
+                                        activeRoute = route,
+                                        onSelect = navigateTo
+                                    )
+                                }
+
+                                if (mobileDrawerOpen) {
+                                    Box(modifier = Modifier.fillMaxSize()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .background(Color(0xBB000000))
+                                                .clickable { mobileDrawerOpen = false }
+                                        )
+                                        SidebarPanel(
+                                            activeRoute = route,
+                                            footerSubtitle = playlistSummary,
+                                            onSelect = navigateTo,
+                                            onCloseDrawer = { mobileDrawerOpen = false },
+                                            modifier = Modifier
+                                                .width(260.dp)
+                                                .fillMaxHeight()
+                                                .align(Alignment.CenterStart)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = showSplash,
+                        exit = fadeOut(tween(520)) + scaleOut(tween(560), targetScale = 1.06f)
+                    ) {
+                        CrumpledPaperSplash(
+                            statusText = if (initialSyncDone) "¡Todo listo!" else "Sincronizando listas y canales..."
                         )
-                        "settings" -> SettingsScreen(
-                            hardware = hardware,
-                            activePreset = bufferPreset,
-                            onSelectPreset = { bufferPreset = it },
-                            onBack = { route = "home" }
-                        )
+                    }
                     }
                 }
             }
         }
     }
 
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && isPlayerOpen && !isPlayerDrawerOpen) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP,
+                KeyEvent.KEYCODE_CHANNEL_UP,
+                KeyEvent.KEYCODE_PAGE_UP -> {
+                    if (onChannelUp != null) {
+                        onChannelUp?.invoke()
+                        return true
+                    }
+                }
+                KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_CHANNEL_DOWN,
+                KeyEvent.KEYCODE_PAGE_DOWN -> {
+                    if (onChannelDown != null) {
+                        onChannelDown?.invoke()
+                        return true
+                    }
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         return when (keyCode) {
-            KeyEvent.KEYCODE_CHANNEL_UP -> {
-                onChannelUp?.invoke()
+            KeyEvent.KEYCODE_CHANNEL_UP,
+            KeyEvent.KEYCODE_PAGE_UP -> {
+                if (isPlayerOpen && onChannelUp != null) {
+                    onChannelUp?.invoke()
+                    true
+                } else {
+                    super.onKeyDown(keyCode, event)
+                }
+            }
+            KeyEvent.KEYCODE_CHANNEL_DOWN,
+            KeyEvent.KEYCODE_PAGE_DOWN -> {
+                if (isPlayerOpen && onChannelDown != null) {
+                    onChannelDown?.invoke()
+                    true
+                } else {
+                    super.onKeyDown(keyCode, event)
+                }
+            }
+            KeyEvent.KEYCODE_MENU -> {
+                onToggleMenu?.invoke()
                 true
             }
-            KeyEvent.KEYCODE_CHANNEL_DOWN -> {
-                onChannelDown?.invoke()
+            KeyEvent.KEYCODE_GUIDE -> {
+                onOpenCategories?.invoke()
                 true
             }
             else -> super.onKeyDown(keyCode, event)
+        }
+    }
+}
+
+@Composable
+private fun SidebarPanel(
+    activeRoute: String,
+    footerSubtitle: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    onCloseDrawer: (() -> Unit)? = null
+) {
+    Row(modifier = modifier.background(Color(0xFF070A0F))) {
+        Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(id = R.drawable.pampatv_logo),
+                        contentDescription = "Logo PaMpA-TV",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .border(1.5.dp, PampaColors.ElectricBlue.copy(alpha = 0.55f), CircleShape)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "PaMpA-TV",
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1
+                    )
+                }
+                if (onCloseDrawer != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .tvFocusBorder(cornerRadiusDp = 8, highlightBackground = true)
+                            .clickable { onCloseDrawer() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Cerrar menú",
+                            tint = PampaColors.TextMuted,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Color(0x10FFFFFF))
+            )
+
+            val initialFocusRequester = remember { FocusRequester() }
+            LaunchedEffect(Unit) {
+                runCatching { initialFocusRequester.requestFocus() }
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 10.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                NAV_ENTRIES.forEach { entry ->
+                    val active = activeRoute == entry.route
+                    val itemShape = RoundedCornerShape(12.dp)
+                    val bgModifier = if (active) {
+                        Modifier
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        PampaColors.BrandTeal.copy(alpha = 0.28f),
+                                        PampaColors.NeonGreen.copy(alpha = 0.10f)
+                                    )
+                                )
+                            )
+                            .border(1.dp, PampaColors.ElectricBlue.copy(alpha = 0.35f), itemShape)
+                    } else {
+                        Modifier
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(itemShape)
+                            .then(bgModifier)
+                            .then(if (active) Modifier.focusRequester(initialFocusRequester) else Modifier)
+                            .tvFocusBorder(cornerRadiusDp = 12, highlightBackground = true)
+                            .clickable { onSelect(entry.route) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = entry.icon,
+                            contentDescription = null,
+                            tint = if (active) PampaColors.NeonGreen else PampaColors.TextMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = entry.label,
+                            color = if (active) Color.White else PampaColors.TextMuted,
+                            fontSize = 13.sp,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Color(0x10FFFFFF))
+            )
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Text("Android TV · TV Box · Móvil", color = Color(0xFFCBD5E1), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Text(footerSubtitle, color = Color(0xFF64748B), fontSize = 11.sp, maxLines = 1)
+            }
+        }
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .fillMaxHeight()
+                .background(Color(0x12FFFFFF))
+        )
+    }
+}
+
+@Composable
+private fun TopAppHeader(
+    title: String,
+    showMenuButton: Boolean,
+    showSearch: Boolean,
+    searchQuery: String,
+    onSearchChange: (String) -> Unit,
+    onOpenMenu: () -> Unit,
+    onWatchTv: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth().background(Color(0xEB05070A))) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(68.dp)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (showMenuButton) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .tvFocusBorder(cornerRadiusDp = 10, highlightBackground = true)
+                            .clickable { onOpenMenu() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Menu,
+                            contentDescription = "Abrir menú",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                }
+                Text(
+                    text = title,
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
+
+            if (showSearch) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchChange,
+                    placeholder = { Text("Buscar canales, películas o categorías...", color = Color(0xFF64748B), fontSize = 12.sp, maxLines = 1) },
+                    leadingIcon = {
+                        Icon(Icons.Rounded.Search, contentDescription = null, tint = Color(0xFF64748B), modifier = Modifier.size(16.dp))
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = PampaColors.ElectricBlue,
+                        unfocusedBorderColor = PampaColors.BorderHairline,
+                        focusedContainerColor = PampaColors.SurfaceDark,
+                        unfocusedContainerColor = PampaColors.SurfaceDark,
+                        focusedTextColor = PampaColors.TextPrimary,
+                        unfocusedTextColor = PampaColors.TextPrimary,
+                        cursorColor = PampaColors.NeonGreen
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 20.dp)
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Brush.horizontalGradient(listOf(PampaColors.NeonGreen, PampaColors.ElectricBlue)))
+                    .tvFocusBorder(cornerRadiusDp = 12)
+                    .clickable { onWatchTv() }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = Color(0xFF041118),
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "Ver TV",
+                    color = Color(0xFF041118),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Color(0x12FFFFFF))
+        )
+    }
+}
+
+@Composable
+private fun MobileBottomBar(
+    activeRoute: String,
+    onSelect: (String) -> Unit
+) {
+    val tabs = listOf(
+        NavEntry("live", "TV", Icons.Rounded.LiveTv),
+        NavEntry("admin", "Admin", Icons.Rounded.FolderOpen),
+        NavEntry("settings", "Ajustes", Icons.Rounded.Settings)
+    )
+    Column(modifier = Modifier.fillMaxWidth().background(Color(0xF2070A0F))) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Color(0x18FFFFFF))
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            tabs.forEach { tab ->
+                val active = activeRoute == tab.route
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .tvFocusBorder(cornerRadiusDp = 8, highlightBackground = true)
+                        .clickable { onSelect(tab.route) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = tab.icon,
+                        contentDescription = tab.label,
+                        tint = if (active) PampaColors.NeonGreen else PampaColors.TextMuted,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = tab.label,
+                        color = if (active) PampaColors.NeonGreen else PampaColors.TextMuted,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1
+                    )
+                }
+            }
         }
     }
 }
