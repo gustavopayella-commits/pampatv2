@@ -50,8 +50,8 @@ object M3uParser {
         var pendingRef: String? = null
         var hasPendingMeta = false
 
-        content.lineSequence().forEach { rawLine ->
-            val line = rawLine.trim()
+        content.removePrefix("\uFEFF").lineSequence().forEach { rawLine ->
+            val line = rawLine.removePrefix("\uFEFF").trim()
             if (line.isEmpty()) return@forEach
 
             when {
