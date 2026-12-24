@@ -129,7 +129,7 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.5.1")
 
     // Motor alternativo: LibVLC (MKV, AC3, EAC3, DTS, MPEG-2, HTTP/IP)
-    implementation("org.videolan.android:libvlc-all:3.7.8")
+    implementation("org.videolan.android:libvlc-all:3.6.5")
 
     // Base de datos local Room (offline, sin dependencias Google Play Services)
     implementation("androidx.room:room-runtime:2.6.1")
