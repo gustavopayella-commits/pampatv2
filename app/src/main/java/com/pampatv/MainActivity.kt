@@ -69,8 +69,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pampatv.player.data.local.ChannelEntity
-import com.pampatv.player.data.remote.BufferPreset
-import com.pampatv.player.data.remote.SmartConnectionManager
 import com.pampatv.player.ui.components.CrumpledPaperSplash
 import com.pampatv.player.ui.components.TvOutlinedTextField
 import com.pampatv.player.ui.components.tvFocusBorder
@@ -79,6 +77,8 @@ import com.pampatv.player.ui.screens.ChannelListScreen
 import com.pampatv.player.ui.screens.EpgGuideScreen
 import com.pampatv.player.ui.screens.PlayerScreen
 import com.pampatv.player.ui.screens.SettingsScreen
+import com.pampatv.player.ui.screens.loadAppSettings
+import com.pampatv.player.ui.screens.saveAppSettings
 import com.pampatv.player.ui.theme.PampaColors
 import com.pampatv.player.ui.theme.PampaTvTheme
 import kotlinx.coroutines.delay
@@ -144,10 +144,8 @@ class MainActivity : ComponentActivity() {
                 var mobileDrawerOpen by remember { mutableStateOf(false) }
                 var activeChannel by remember { mutableStateOf<ChannelEntity?>(null) }
                 var playerDrawerOpen by remember { mutableStateOf(false) }
-                var bufferPreset by remember {
-                    mutableStateOf(
-                        if (hardware.isLowRamDevice) BufferPreset.FAST else BufferPreset.BALANCED
-                    )
+                var appSettings by remember {
+                    mutableStateOf(loadAppSettings(this@MainActivity, hardware.isLowRamDevice))
                 }
 
                 isPlayerOpen = activeChannel != null
@@ -197,7 +195,7 @@ class MainActivity : ComponentActivity() {
                     PlayerScreen(
                         channel = current,
                         allChannels = channels,
-                        bufferProfile = SmartConnectionManager.presetProfile(bufferPreset, hardware.isLowRamDevice),
+                        bufferProfile = appSettings.buffer,
                         onSelectChannel = { activeChannel = it },
                         onClose = {
                             playerDrawerOpen = false
@@ -207,7 +205,10 @@ class MainActivity : ComponentActivity() {
                             scope.launch { repository.recordHistory(ch, eng) }
                         },
                         onDrawerStateChange = { open -> playerDrawerOpen = open },
-                        epgPrograms = epgPrograms
+                        epgPrograms = epgPrograms,
+                        preferredEngine = appSettings.enginePreference,
+                        decoderPreference = appSettings.decoderPreference,
+                        allowFailover = appSettings.autoFailover
                     )
                 } else {
                     val sectionLabel = NAV_ENTRIES.firstOrNull { it.route == route }?.label ?: "PaMpA-TV"
@@ -292,8 +293,11 @@ class MainActivity : ComponentActivity() {
                                 )
                                 "settings" -> SettingsScreen(
                                     hardware = hardware,
-                                    activePreset = bufferPreset,
-                                    onSelectPreset = { bufferPreset = it },
+                                    settings = appSettings,
+                                    onUpdateSettings = { next ->
+                                        appSettings = next
+                                        saveAppSettings(this@MainActivity, next)
+                                    },
                                     onBack = { navigateTo("live") }
                                 )
                             }
