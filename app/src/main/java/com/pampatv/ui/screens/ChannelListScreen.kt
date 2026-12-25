@@ -388,7 +388,7 @@ fun ChannelListScreen(
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = cardMinWidth),
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(bottom = 20.dp),
+                    contentPadding = PaddingValues(start = 4.dp, top = 4.dp, end = 4.dp, bottom = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -416,15 +416,20 @@ private fun DemoChannelCard(
 ) {
     val cardShape = RoundedCornerShape(16.dp)
     val bgBrush = Brush.verticalGradient(
-        colors = listOf(Color(0xFF0E141E), Color(0xFF090D14))
+        colors = listOf(Color(0xDF0E141E), Color(0xDF090D14))
     )
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .tvFocusBorder(
+                cornerRadiusDp = 16,
+                focusedBorderColor = PampaColors.NeonGreen,
+                highlightBackground = true,
+                trackChildrenFocus = true
+            )
             .clip(cardShape)
             .background(bgBrush)
-            .tvFocusBorder(cornerRadiusDp = 16)
             .clickable { onPlay() }
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -516,8 +521,6 @@ private fun DemoChannelCard(
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
                     .background(PampaColors.NeonGreen)
-                    .tvFocusBorder(cornerRadiusDp = 10, focusedBorderColor = PampaColors.ElectricBlue)
-                    .clickable { onPlay() }
                     .padding(horizontal = 14.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -540,13 +543,13 @@ private fun DemoChannelCard(
             Box(
                 modifier = Modifier
                     .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (channel.isFavorite) PampaColors.NeonGreen.copy(alpha = 0.16f) else Color(0xFF070B11))
                     .tvFocusBorder(
                         cornerRadiusDp = 10,
-                        focusedBorderColor = PampaColors.NeonGreen,
+                        focusedBorderColor = PampaColors.ElectricBlue,
                         highlightBackground = true
                     )
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (channel.isFavorite) PampaColors.NeonGreen.copy(alpha = 0.16f) else Color(0xFF070B11))
                     .clickable { onToggleFavorite() },
                 contentAlignment = Alignment.Center
             ) {
