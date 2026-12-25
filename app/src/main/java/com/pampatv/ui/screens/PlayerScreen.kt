@@ -35,6 +35,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -155,28 +156,46 @@ fun PlayerScreen(
             .clickable { showTechInfo = !showTechInfo }
     ) {
         if (telemetry.activeEngine == ActiveEngine.MEDIA3 && engine.exoPlayer != null) {
-            AndroidView(
-                factory = { ctx ->
-                    PlayerView(ctx).apply {
-                        useController = false
-                        layoutParams = FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT
-                        )
-                    }
-                },
-                update = { view -> view.player = engine.exoPlayer },
-                modifier = Modifier.fillMaxSize()
-            )
+            key(telemetry.sessionId) {
+                val activeExo = engine.exoPlayer
+                AndroidView(
+                    factory = { ctx ->
+                        PlayerView(ctx).apply {
+                            useController = false
+                            setShutterBackgroundColor(android.graphics.Color.BLACK)
+                            layoutParams = FrameLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
+                            player = activeExo
+                        }
+                    },
+                    update = { view ->
+                        if (view.player !== activeExo) {
+                            view.player = activeExo
+                        }
+                    },
+                    onRelease = { view ->
+                        view.player = null
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         } else if (telemetry.activeEngine == ActiveEngine.LIBVLC && engine.vlcPlayer != null) {
-            AndroidView(
-                factory = { ctx ->
-                    VLCVideoLayout(ctx).apply {
-                        engine.vlcPlayer?.attachViews(this, null, false, false)
-                    }
-                },
-                modifier = Modifier.fillMaxSize()
-            )
+            key(telemetry.sessionId) {
+                val activeVlc = engine.vlcPlayer
+                AndroidView(
+                    factory = { ctx ->
+                        VLCVideoLayout(ctx).apply {
+                            runCatching { activeVlc?.attachViews(this, null, false, false) }
+                        }
+                    },
+                    onRelease = {
+                        runCatching { activeVlc?.detachViews() }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
 
         // Barra superior responsive (móvil vertical y TV horizontal)
