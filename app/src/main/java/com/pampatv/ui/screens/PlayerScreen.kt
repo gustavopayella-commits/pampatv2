@@ -52,6 +52,9 @@ import androidx.media3.ui.PlayerView
 import com.pampatv.player.data.local.ChannelEntity
 import com.pampatv.player.data.local.EpgProgramEntity
 import com.pampatv.player.data.remote.BufferProfile
+import com.pampatv.player.data.remote.DecoderPreference
+import com.pampatv.player.data.remote.EnginePreference
+import com.pampatv.player.data.remote.ExtensionCompatibilityManager
 import androidx.compose.ui.graphics.Brush
 import com.pampatv.player.player.ActiveEngine
 import com.pampatv.player.player.UniversalPlayerEngine
@@ -70,7 +73,10 @@ fun PlayerScreen(
     onRecordHistory: (ChannelEntity, String) -> Unit,
     onDrawerStateChange: (Boolean) -> Unit = {},
     controlsVisibleTick: Int = 0,
-    epgPrograms: List<EpgProgramEntity> = emptyList()
+    epgPrograms: List<EpgProgramEntity> = emptyList(),
+    preferredEngine: EnginePreference = EnginePreference.AUTO,
+    decoderPreference: DecoderPreference = DecoderPreference.AUTO,
+    allowFailover: Boolean = true
 ) {
     val context = LocalContext.current
     val engine = remember { UniversalPlayerEngine(context) }
@@ -104,17 +110,29 @@ fun PlayerScreen(
         }
     }
 
-    LaunchedEffect(channel.id) {
+    LaunchedEffect(channel.id, preferredEngine, decoderPreference, allowFailover, bufferProfile) {
         showZapOsd = true
+        val resolvedEngine = when (preferredEngine) {
+            EnginePreference.MEDIA3 -> ActiveEngine.MEDIA3
+            EnginePreference.LIBVLC -> ActiveEngine.LIBVLC
+            EnginePreference.AUTO -> {
+                if (ExtensionCompatibilityManager.recommendEngineForFormat(channel.protocol, channel.audioCodec) == "LIBVLC") {
+                    ActiveEngine.LIBVLC
+                } else {
+                    ActiveEngine.MEDIA3
+                }
+            }
+        }
+        val useHardware = decoderPreference != DecoderPreference.SOFTWARE
         engine.play(
             url = channel.streamUrl,
             buffer = bufferProfile,
-            preferredEngine = ActiveEngine.MEDIA3,
-            allowFailover = true,
-            useHardwareDecode = true,
+            preferredEngine = resolvedEngine,
+            allowFailover = allowFailover,
+            useHardwareDecode = useHardware,
             userAgent = channel.userAgent
         )
-        onRecordHistory(channel, "MEDIA3")
+        onRecordHistory(channel, resolvedEngine.name)
         delay(3000L)
         showZapOsd = false
     }
