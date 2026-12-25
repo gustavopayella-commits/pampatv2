@@ -7,6 +7,8 @@ import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
 enum class BufferPreset { FAST, BALANCED, STABLE, CUSTOM }
+enum class EnginePreference { AUTO, MEDIA3, LIBVLC }
+enum class DecoderPreference { AUTO, HARDWARE, SOFTWARE }
 
 data class BufferProfile(
     val preset: BufferPreset,
@@ -15,7 +17,18 @@ data class BufferProfile(
     val playbackStartMs: Int,
     val rebufferMs: Int,
     val timeoutSec: Int,
-    val maxRetries: Int
+    val maxRetries: Int,
+    val preloadNextChannel: Boolean = false
+)
+
+data class AppSettings(
+    val enginePreference: EnginePreference = EnginePreference.AUTO,
+    val decoderPreference: DecoderPreference = DecoderPreference.AUTO,
+    val autoFailover: Boolean = true,
+    val adaptiveQuality: Boolean = true,
+    val lowRamMode: Boolean = false,
+    val reduceAnimations: Boolean = false,
+    val buffer: BufferProfile = SmartConnectionManager.presetProfile(BufferPreset.BALANCED, false)
 )
 
 data class ConnectionProbeResult(
@@ -33,12 +46,16 @@ object SmartConnectionManager {
 
     fun presetProfile(preset: BufferPreset, lowRam: Boolean = false): BufferProfile {
         val base = when (preset) {
-            BufferPreset.FAST -> BufferProfile(BufferPreset.FAST, 1500, 12000, 700, 1500, 8, 3)
-            BufferPreset.BALANCED -> BufferProfile(BufferPreset.BALANCED, 3500, 25000, 1500, 3000, 12, 4)
-            BufferPreset.STABLE -> BufferProfile(BufferPreset.STABLE, 8000, 50000, 3000, 5500, 20, 6)
-            BufferPreset.CUSTOM -> BufferProfile(BufferPreset.CUSTOM, 4000, 30000, 1800, 3500, 15, 4)
+            BufferPreset.FAST -> BufferProfile(BufferPreset.FAST, 1500, 12000, 700, 1500, 8, 3, preloadNextChannel = true)
+            BufferPreset.BALANCED -> BufferProfile(BufferPreset.BALANCED, 3500, 25000, 1500, 3000, 12, 4, preloadNextChannel = true)
+            BufferPreset.STABLE -> BufferProfile(BufferPreset.STABLE, 8000, 50000, 3000, 5500, 20, 6, preloadNextChannel = false)
+            BufferPreset.CUSTOM -> BufferProfile(BufferPreset.CUSTOM, 4000, 30000, 1800, 3500, 15, 4, preloadNextChannel = false)
         }
-        return if (lowRam) base.copy(maxBufferMs = minOf(base.maxBufferMs, 18000)) else base
+        return if (lowRam) {
+            base.copy(maxBufferMs = minOf(base.maxBufferMs, 18000), preloadNextChannel = false)
+        } else {
+            base
+        }
     }
 
     suspend fun probeStream(url: String, isLowRam: Boolean): ConnectionProbeResult = withContext(Dispatchers.IO) {
