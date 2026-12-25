@@ -1,3 +1,62 @@
+Skip to main content
+
+Nexus IPTV Player
+Gemini
+Gemini Helium
+Ran for 2min 44s
+
+Worked for 2min 44s
+Listo: encontré CA.m3u (798 canales) dentro de la carpeta de Google Drive (1JE-VhX37lf_Nk8EkcjNLkLeHAMB2oPTJ) y dejé configurado el escaneo automático tanto en la app Web como en Android TV Box. Cualquier lista (.m3u, .m3u8, .txt) o guía EPG (.xml, .xmltv) que agregues más adelante a esa carpeta se cargará sola al actualizar.
+También se reactivó la contraseña conver88 para entrar al panel de administrador en ambas versiones (en TV Box el teclado espera a que presiones OK sobre el campo para abrirse). Además, la app quedó probada con el servidor local y con la compilación Web sin errores.
+Medidas de protección aplicadas:
+La contraseña del panel no se guarda en texto plano: se valida con un hash con sal en el servidor (y en la app Android) usando una sesión temporal en memoria que se borra al cerrar o bloquear el panel.
+Las rutas para cargar listas externas exigen sesión iniciada, tienen límite de solicitudes por minuto y tope de tamaño de descarga.
+Se bloquean direcciones privadas o locales para que el cargador solo acceda a enlaces públicos de internet.
+Archivos Android para subir a GitHub:
+app/src/main/java/com/pampatv/player/data/security/AdminAuthManager.kt
+app/src/main/java/com/pampatv/player/data/repository/IptvRepository.kt
+app/src/main/java/com/pampatv/player/ui/screens/AdminPanelScreen.kt
+app/src/main/java/com/pampatv/player/MainActivity.kt
+ese menu se ve así nonse ve completo
+Screenshot_20261225-164236.png
+Screenshot_20261225-164236.png
+Gemini Helium
+Ran for 1min 45s
+
+Worked for 1min 46s
+Ya corregí el menú Configuración y Hardware en la app Android: se quitó el relleno duplicado de barras del sistema, se ajustó el espacio vertical para que la última tarjeta (AndroidX WorkManager 2.10.0) no quede cortada detrás de la barra inferior (manteniendo el desplazamiento vertical en pantallas más chicas) y se ajustaron los bordes de los botones Volver, Rápido, Equilibrado y Estable para que no aparezca el recuadro separado alrededor.
+Archivo Android para subir a GitHub:
+app/src/main/java/com/pampatv/player/ui/screens/SettingsScreen.kt
+pero también falta esa parte
+Screenshot_20261225-164747.png
+Screenshot_20261225-164747.png
+Gemini Helium
+Ran for 1min 54s
+
+Worked for 1min 54s
+Listo: agregué en la app Android todo el bloque que faltaba del menú Configuración para que coincida con la versión Web: Motor de reproducción universal (Automático / Media3 / LibVLC), Decodificación (Auto / Hardware / Software), las 4 casillas (Failover automático, Calidad adaptativa, Modo TV Box de baja RAM y Reducir animaciones) y Conexión inteligente y búfer con botón Aplicar recomendado, perfiles Rápido / Equilibrado / Estable / Personalizado, controles deslizantes de Búfer mínimo y Búfer máximo (también ajustables con flechas izquierda/derecha del control remoto) y el resumen de valores.
+Todos los ajustes se guardan en el dispositivo y se aplican realmente al reproductor al abrir canales.
+Archivos Android para subir a GitHub:
+app/src/main/java/com/pampatv/player/data/remote/SmartConnectionManager.kt
+app/src/main/java/com/pampatv/player/ui/screens/SettingsScreen.kt
+app/src/main/java/com/pampatv/player/ui/screens/PlayerScreen.kt
+app/src/main/java/com/pampatv/player/MainActivity.kt
+en el tv box la lista de canales aparecen en epg y nonen TV en vivo
+Gemini Helium
+Ran for 1min 12s
+
+Worked for 1min 12s
+Encontré el problema: en pantallas anchas como TV Box (>= 600 dp), el selector de orden (Orden original) en TV en vivo tenía ancho completo sin límite dentro del encabezado y empujaba la grilla de canales fuera de la pantalla (por eso sí se veían en Guía EPG, que no usa ese selector).
+Ya lo corregí para que el encabezado ocupe solo el ancho necesario, quité el relleno duplicado de barras del sistema y dejé los bordes de foco más limpios para que la grilla de canales se muestre completa en TV en vivo (y también en Favoritos, Historial y Categorías).
+Archivo Android para subir a GitHub:
+app/src/main/java/com/pampatv/player/ui/screens/ChannelListScreen.kt
+pasame el archivo para copia
+Gemini Helium
+Ran for 31s
+
+Worked for 31s
+Aquí tenés el archivo completo app/src/main/java/com/pampatv/player/ui/screens/ChannelListScreen.kt listo para copiar:
+Kotlin
 package com.pampatv.player.ui.screens
 
 import androidx.compose.foundation.background
@@ -160,7 +219,6 @@ fun ChannelListScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(PampaColors.DeepBlack)
-            .systemBarsPadding()
     ) {
         val isCompact = maxWidth < 600.dp
         val cardMinWidth = when {
@@ -215,9 +273,9 @@ fun ChannelListScreen(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
                             text = title,
                             color = PampaColors.TextPrimary,
@@ -229,7 +287,9 @@ fun ChannelListScreen(
                         Text(
                             text = "${filtered.size} elementos disponibles",
                             color = PampaColors.TextMuted,
-                            fontSize = 13.sp
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Row(
@@ -239,6 +299,7 @@ fun ChannelListScreen(
                         CompactSelectButton(
                             label = sortLabel,
                             onClick = { sortMenuOpen = true },
+                            fillWidth = false,
                             menuExpanded = sortMenuOpen,
                             onDismiss = { sortMenuOpen = false }
                         ) {
@@ -607,6 +668,7 @@ private fun CompactSelectButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    fillWidth: Boolean = true,
     menuExpanded: Boolean,
     onDismiss: () -> Unit,
     menuContent: @Composable () -> Unit
@@ -615,10 +677,9 @@ private fun CompactSelectButton(
     Box(modifier = modifier) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
+                .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
                 .clip(shape)
                 .background(PampaColors.SurfaceDark)
-                .border(1.dp, PampaColors.BorderHairline, shape)
                 .tvFocusBorder(cornerRadiusDp = 10)
                 .clickable { onClick() }
                 .padding(horizontal = 12.dp, vertical = 9.dp),
@@ -631,7 +692,7 @@ private fun CompactSelectButton(
                 fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
+                modifier = if (fillWidth) Modifier.weight(1f, fill = false) else Modifier
             )
             Spacer(modifier = Modifier.width(6.dp))
             Icon(
@@ -661,7 +722,6 @@ private fun CompactIconPill(
         modifier = Modifier
             .clip(shape)
             .background(PampaColors.SurfaceDark)
-            .border(1.dp, PampaColors.BorderHairline, shape)
             .tvFocusBorder(cornerRadiusDp = 10)
             .clickable { onClick() }
             .padding(horizontal = 12.dp, vertical = 9.dp),
@@ -682,3 +742,11 @@ private fun CompactIconPill(
         )
     }
 }
+
+Ningún archivo seleccionadoNingún archivo seleccionado
+
+
+
+
+
+Finalizado
