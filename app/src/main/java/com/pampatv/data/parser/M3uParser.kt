@@ -1,7 +1,6 @@
 package com.pampatv.player.data.parser
 
 import com.pampatv.player.data.local.ChannelEntity
-import java.net.URI
 import java.security.MessageDigest
 
 data class ParsedM3uResult(
@@ -11,15 +10,38 @@ data class ParsedM3uResult(
 
 object M3uParser {
     private val allowedSchemes = setOf("http", "https", "rtsp", "rtsps", "rtp", "udp")
-    private val attrRegex = Regex("""([a-zA-Z0-9_-]+)="([^"]*)"""")
+    private val attrRegex = Regex("""([a-zA-Z0-9_-]+)=("([^"]*)"|'([^']*)')""")
+    private val urlPrefixRegex = Regex("""^([a-zA-Z][a-zA-Z0-9+.-]*)://([^/\s?#]+)""")
 
     fun isSafeStreamUrl(raw: String?): Boolean {
         if (raw.isNullOrBlank()) return false
-        return runCatching {
-            val uri = URI(raw.trim())
-            val scheme = uri.scheme?.lowercase() ?: return@runCatching false
-            scheme in allowedSchemes && !uri.host.isNullOrBlank()
-        }.getOrDefault(false)
+        val cleaned = raw.trim().substringBefore('|').trim()
+        if (cleaned.isEmpty()) return false
+        val match = urlPrefixRegex.find(cleaned) ?: return false
+        val scheme = match.groupValues[1].lowercase()
+        val authority = match.groupValues[2]
+        return scheme in allowedSchemes && authority.isNotBlank() && !authority.startsWith(":")
+    }
+
+    private fun splitPipeHeaders(rawUrl: String): Triple<String, String?, String?> {
+        val trimmed = rawUrl.trim()
+        val pipeIdx = trimmed.indexOf('|')
+        if (pipeIdx < 0) return Triple(trimmed, null, null)
+        val baseUrl = trimmed.substring(0, pipeIdx).trim()
+        val headerPart = trimmed.substring(pipeIdx + 1)
+        var ua: String? = null
+        var ref: String? = null
+        headerPart.split('&').forEach { pair ->
+            val key = pair.substringBefore('=').trim().lowercase()
+            val value = pair.substringAfter('=', "").trim().removeSurrounding("\"")
+            if (value.isNotBlank()) {
+                when (key) {
+                    "user-agent" -> ua = value
+                    "referer", "referrer" -> ref = value
+                }
+            }
+        }
+        return Triple(baseUrl, ua, ref)
     }
 
     fun detectProtocol(url: String): String {
@@ -93,15 +115,16 @@ object M3uParser {
                         }
                     }
                     if (isSafeStreamUrl(candidateUrl)) {
+                        val (cleanUrl, pipeUa, pipeRef) = splitPipeHeaders(candidateUrl)
                         val finalName = name?.ifBlank { null } ?: "Canal ${channels.size + 1}"
-                        val protocol = detectProtocol(candidateUrl)
-                        val kind = inferKind(pendingGroup, finalName, candidateUrl)
+                        val protocol = detectProtocol(cleanUrl)
+                        val kind = inferKind(pendingGroup, finalName, cleanUrl)
                         channels.add(
                             ChannelEntity(
-                                id = stableId("$playlistId|$finalName|$candidateUrl|${channels.size}"),
+                                id = stableId("$playlistId|$finalName|$cleanUrl|${channels.size}"),
                                 playlistId = playlistId,
                                 name = finalName,
-                                streamUrl = candidateUrl,
+                                streamUrl = cleanUrl,
                                 logoUrl = pendingLogo,
                                 groupTitle = pendingGroup,
                                 country = inferCountry(pendingGroup, finalName),
@@ -109,10 +132,10 @@ object M3uParser {
                                 tvgName = pendingTvgName,
                                 contentKind = kind,
                                 protocol = protocol,
-                                videoCodec = inferVideoCodec(candidateUrl, finalName),
-                                audioCodec = inferAudioCodec(candidateUrl, finalName),
-                                userAgent = pendingUa,
-                                referrer = pendingRef,
+                                videoCodec = inferVideoCodec(cleanUrl, finalName),
+                                audioCodec = inferAudioCodec(cleanUrl, finalName),
+                                userAgent = pendingUa ?: pipeUa,
+                                referrer = pendingRef ?: pipeRef,
                                 orderIndex = channels.size
                             )
                         )
@@ -132,7 +155,11 @@ object M3uParser {
     }
 
     private fun parseAttrs(input: String): Map<String, String> =
-        attrRegex.findAll(input).associate { it.groupValues[1].lowercase() to it.groupValues[2].trim() }
+        attrRegex.findAll(input).associate { match ->
+            val key = match.groupValues[1].lowercase()
+            val value = match.groupValues[3].ifEmpty { match.groupValues[4] }.trim()
+            key to value
+        }
 
     private fun inferKind(group: String, name: String, url: String): String {
         val g = "$group $name".lowercase()
