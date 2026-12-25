@@ -8,7 +8,7 @@ import java.security.MessageDigest
  */
 class AdminAuthManager {
     private val salt = "pampatv-v1-salt"
-    private val fixedHashHex = "f60a3f02687e11845d728480bd777b8ae16808b355b883d3808a632c53ae6dbc"
+    private val fixedHashHex = "ec451990a8c977b5556800bd143e82f3eb007fb9b374336e1b0a4e5c4b0d563e"
 
     fun isConfigured(): Boolean = true
 
