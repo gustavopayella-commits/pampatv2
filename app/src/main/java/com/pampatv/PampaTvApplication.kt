@@ -49,17 +49,20 @@ class PampaTvApplication : Application() {
     fun triggerPlaylistSync(isInitial: Boolean = false) {
         if (_isSyncing.value) return
         _isSyncing.value = true
-        _syncStatusMessage.value = "Sincronizando listas automáticas (CA–CE)..."
+        _syncStatusMessage.value = "Sincronizando lista desde Google Drive..."
         appScope.launch {
             try {
                 val result = repository.syncDefaultRemoteListsWithReport()
                 val report = result.getOrNull()
                 _syncStatusMessage.value = when {
                     report != null && report.loadedCount > 0 -> {
-                        val listLabel = if (report.loadedCount == 1) "1 lista" else "${report.loadedCount} listas"
-                        "Cargadas $listLabel · ${report.totalChannels} canales"
+                        val names = report.loadedNames.joinToString(", ")
+                        "Actualizada ($names) · ${report.totalChannels} canales"
                     }
-                    else -> "No se pudo conectar a apli.xo.je. Verificá tu conexión o reintentá."
+                    report != null && !report.lastErrorReason.isNullOrBlank() -> {
+                        "No se pudo cargar la lista: ${report.lastErrorReason}"
+                    }
+                    else -> "No se pudo cargar la lista de Google Drive. Verificá que el acceso sea público."
                 }
             } finally {
                 _isSyncing.value = false

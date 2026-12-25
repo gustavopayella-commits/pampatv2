@@ -40,10 +40,10 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,6 +72,7 @@ import com.pampatv.player.data.local.ChannelEntity
 import com.pampatv.player.data.remote.BufferPreset
 import com.pampatv.player.data.remote.SmartConnectionManager
 import com.pampatv.player.ui.components.CrumpledPaperSplash
+import com.pampatv.player.ui.components.TvOutlinedTextField
 import com.pampatv.player.ui.components.tvFocusBorder
 import com.pampatv.player.ui.screens.AdminPanelScreen
 import com.pampatv.player.ui.screens.ChannelListScreen
@@ -94,6 +95,7 @@ private val NAV_ENTRIES = listOf(
     NavEntry("favorites", "Favoritos", Icons.Rounded.Favorite),
     NavEntry("history", "Historial", Icons.Rounded.History),
     NavEntry("categories", "Categorías", Icons.Rounded.GridView),
+    NavEntry("epg", "Guía EPG", Icons.Rounded.Schedule),
     NavEntry("admin", "Admin listas", Icons.Rounded.FolderOpen),
     NavEntry("settings", "Configuración", Icons.Rounded.Settings)
 )
@@ -178,7 +180,7 @@ class MainActivity : ComponentActivity() {
                 }
                 onOpenCategories = {
                     if (activeChannel == null) {
-                        navigateTo("categories")
+                        navigateTo("epg")
                     }
                 }
 
@@ -204,7 +206,8 @@ class MainActivity : ComponentActivity() {
                         onRecordHistory = { ch, eng ->
                             scope.launch { repository.recordHistory(ch, eng) }
                         },
-                        onDrawerStateChange = { open -> playerDrawerOpen = open }
+                        onDrawerStateChange = { open -> playerDrawerOpen = open },
+                        epgPrograms = epgPrograms
                     )
                 } else {
                     val sectionLabel = NAV_ENTRIES.firstOrNull { it.route == route }?.label ?: "PaMpA-TV"
@@ -233,7 +236,8 @@ class MainActivity : ComponentActivity() {
                                     onOpenAdmin = { navigateTo("admin") },
                                     syncStatusMessage = syncStatusMessage,
                                     isSyncing = isSyncing,
-                                    onRetrySync = { app.triggerPlaylistSync() }
+                                    onRetrySync = { app.triggerPlaylistSync() },
+                                    epgPrograms = epgPrograms
                                 )
                                 "favorites" -> ChannelListScreen(
                                     title = "Favoritos",
@@ -244,7 +248,8 @@ class MainActivity : ComponentActivity() {
                                     onBack = { navigateTo("live") },
                                     externalQuery = if (useSidebar) searchQuery else null,
                                     showCategoryFilter = false,
-                                    onOpenAdmin = { navigateTo("live") }
+                                    onOpenAdmin = { navigateTo("live") },
+                                    epgPrograms = epgPrograms
                                 )
                                 "history" -> {
                                     val historyIds = history.map { it.channelId }.toSet()
@@ -257,7 +262,8 @@ class MainActivity : ComponentActivity() {
                                         onBack = { navigateTo("live") },
                                         externalQuery = if (useSidebar) searchQuery else null,
                                         showCategoryFilter = false,
-                                        onOpenAdmin = { navigateTo("live") }
+                                        onOpenAdmin = { navigateTo("live") },
+                                        epgPrograms = epgPrograms
                                     )
                                 }
                                 "categories" -> ChannelListScreen(
@@ -269,9 +275,16 @@ class MainActivity : ComponentActivity() {
                                     onBack = { navigateTo("live") },
                                     externalQuery = if (useSidebar) searchQuery else null,
                                     showCategoryFilter = true,
-                                    onOpenAdmin = { navigateTo("admin") }
+                                    onOpenAdmin = { navigateTo("admin") },
+                                    epgPrograms = epgPrograms
                                 )
-                                "epg" -> EpgGuideScreen(programs = epgPrograms, onBack = { navigateTo("live") })
+                                "epg" -> EpgGuideScreen(
+                                    channels = channels,
+                                    programs = epgPrograms,
+                                    onPlayChannel = { activeChannel = it },
+                                    onOpenAdmin = { navigateTo("admin") },
+                                    onBack = { navigateTo("live") }
+                                )
                                 "admin" -> AdminPanelScreen(
                                     authManager = authManager,
                                     repository = repository,
@@ -618,7 +631,7 @@ private fun TopAppHeader(
             }
 
             if (showSearch) {
-                OutlinedTextField(
+                TvOutlinedTextField(
                     value = searchQuery,
                     onValueChange = onSearchChange,
                     placeholder = { Text("Buscar canales, películas o categorías...", color = Color(0xFF64748B), fontSize = 12.sp, maxLines = 1) },
@@ -627,6 +640,7 @@ private fun TopAppHeader(
                     },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
+                    cornerRadiusDp = 12,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = PampaColors.ElectricBlue,
                         unfocusedBorderColor = PampaColors.BorderHairline,
@@ -683,6 +697,7 @@ private fun MobileBottomBar(
 ) {
     val tabs = listOf(
         NavEntry("live", "TV", Icons.Rounded.LiveTv),
+        NavEntry("epg", "EPG", Icons.Rounded.Schedule),
         NavEntry("admin", "Admin", Icons.Rounded.FolderOpen),
         NavEntry("settings", "Ajustes", Icons.Rounded.Settings)
     )
