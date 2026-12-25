@@ -38,9 +38,17 @@ class IptvRepository(
 
     suspend fun importFromUrl(name: String, url: String, autoRefreshHours: Int = 12): Result<Int> =
         withContext(Dispatchers.IO) {
-            if (!M3uParser.isSafeStreamUrl(url)) return@withContext Result.failure(IllegalArgumentException("URL inválida"))
-            val text = xtreamClient.fetchPlaylistText(url).getOrElse { return@withContext Result.failure(it) }
-            saveParsedPlaylist(name, "URL", url, text, autoRefreshHours)
+            val trimmed = url.trim()
+            val normalizedUrl = if (trimmed.isNotBlank() && !trimmed.contains("://")) {
+                "https://$trimmed"
+            } else {
+                trimmed
+            }
+            if (!M3uParser.isSafeStreamUrl(normalizedUrl)) {
+                return@withContext Result.failure(IllegalArgumentException("URL inválida (ej: https://servidor/lista.m3u8)"))
+            }
+            val text = xtreamClient.fetchPlaylistText(normalizedUrl).getOrElse { return@withContext Result.failure(it) }
+            saveParsedPlaylist(name, "URL", normalizedUrl, text, autoRefreshHours)
         }
 
     suspend fun importFromXtream(name: String, creds: XtreamCredentials): Result<Int> =
@@ -103,8 +111,20 @@ class IptvRepository(
         refreshHours: Int,
         xtream: XtreamCredentials? = null
     ): Result<Int> = runCatching {
+        val cleaned = rawContent.removePrefix("\uFEFF").trimStart()
+        val looksLikeHtml = cleaned.startsWith("<!doctype html", ignoreCase = true) ||
+            cleaned.startsWith("<html", ignoreCase = true) ||
+            cleaned.contains("aes.js", ignoreCase = true) ||
+            cleaned.contains("__test=", ignoreCase = true)
+        if (looksLikeHtml) {
+            error("El enlace devolvió una página HTML o filtro anti-bot en lugar de una lista M3U.")
+        }
+
         val id = "pl_" + UUID.randomUUID().toString().take(8)
-        val parsed = M3uParser.parse(rawContent, id)
+        val parsed = M3uParser.parse(cleaned, id)
+        if (parsed.channels.isEmpty()) {
+            error("No se encontraron canales válidos en la lista.")
+        }
         val playlist = PlaylistEntity(
             id = id,
             name = name.ifBlank { "Lista IPTV" },
@@ -118,13 +138,15 @@ class IptvRepository(
             channelCount = parsed.channels.size
         )
         db.playlistDao().upsert(playlist)
-        if (parsed.channels.isNotEmpty()) {
-            db.channelDao().upsertAll(parsed.channels)
+        parsed.channels.chunked(500).forEach { batch ->
+            db.channelDao().upsertAll(batch)
         }
         parsed.epgUrl?.let { epgUrl ->
             xtreamClient.fetchTextUrl(epgUrl).onSuccess { xml ->
                 val items = XmltvParser.parse(xml)
-                if (items.isNotEmpty()) db.epgDao().upsertAll(items)
+                if (items.isNotEmpty()) {
+                    items.chunked(500).forEach { batch -> db.epgDao().upsertAll(batch) }
+                }
             }
         }
         parsed.channels.size
@@ -191,39 +213,93 @@ class IptvRepository(
         val loadedCount: Int,
         val totalChannels: Int,
         val skippedCount: Int,
-        val loadedNames: List<String>
+        val loadedNames: List<String>,
+        val lastErrorReason: String? = null
     )
 
-    suspend fun syncDefaultRemoteList(baseUrl: String = DEFAULT_AUTO_PLAYLIST_URL): Result<Int> =
-        syncDefaultRemoteLists(if (baseUrl in AUTO_PLAYLIST_URLS) AUTO_PLAYLIST_URLS else listOf(baseUrl))
+    suspend fun syncDefaultRemoteList(baseUrl: String = ""): Result<Int> =
+        syncDefaultRemoteLists(if (baseUrl.isBlank() || baseUrl in AUTO_PLAYLIST_URLS) emptyList() else listOf(baseUrl))
 
-    suspend fun syncDefaultRemoteLists(urls: List<String> = AUTO_PLAYLIST_URLS): Result<Int> =
+    suspend fun syncDefaultRemoteLists(urls: List<String> = emptyList()): Result<Int> =
         syncDefaultRemoteListsWithReport(urls).map { it.totalChannels }
 
-    suspend fun syncDefaultRemoteListsWithReport(urls: List<String> = AUTO_PLAYLIST_URLS): Result<SyncReport> =
+    private fun decodeBasicHtml(raw: String): String =
+        raw
+            .replace("&amp;", "&")
+            .replace("&quot;", "\"")
+            .replace("&#39;", "'")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+
+    private fun driveDownloadUrl(fileId: String): String =
+        "https://drive.usercontent.google.com/download?id=$fileId&export=download&confirm=t"
+
+    suspend fun syncDefaultRemoteListsWithReport(urls: List<String> = emptyList()): Result<SyncReport> =
         withContext(Dispatchers.IO) {
             runCatching {
+                data class DriveEntry(val name: String, val url: String, val plId: String)
                 data class FetchOutcome(
-                    val url: String,
-                    val plId: String,
+                    val entry: DriveEntry,
                     val body: String?,
                     val isNotFound: Boolean,
                     val errorMsg: String
                 )
 
+                val discoveredEntries = mutableListOf<DriveEntry>()
+                val epgUrlsToFetch = mutableSetOf<String>()
+
+                if (urls.isNotEmpty()) {
+                    urls.forEach { targetUrl ->
+                        val fname = targetUrl.substringBefore('?').substringAfterLast('/').ifBlank { "Lista IPTV" }
+                        discoveredEntries.add(DriveEntry(fname, targetUrl, autoPlaylistIdFor(targetUrl)))
+                    }
+                } else {
+                    // 1. Escanear dinámicamente la carpeta pública de Google Drive
+                    xtreamClient.fetchTextUrl(DEFAULT_DRIVE_FOLDER_URL).onSuccess { htmlText ->
+                        val regex = Regex("""id="entry-([a-zA-Z0-9_-]+)"[\s\S]*?flip-entry-title">([^<]+)<""")
+                        val seen = mutableSetOf<String>()
+                        regex.findAll(htmlText).forEach { m ->
+                            val fileId = m.groupValues[1].trim()
+                            val fileName = decodeBasicHtml(m.groupValues[2].trim())
+                            if (fileId.isBlank() || !seen.add(fileId)) return@forEach
+                            val lower = fileName.lowercase()
+                            val downloadUrl = driveDownloadUrl(fileId)
+                            when {
+                                lower.endsWith(".m3u") || lower.endsWith(".m3u8") || lower.endsWith(".txt") -> {
+                                    discoveredEntries.add(
+                                        DriveEntry(fileName, downloadUrl, autoPlaylistIdFor(fileName))
+                                    )
+                                }
+                                (lower.endsWith(".xml") || lower.endsWith(".xmltv")) && epgUrlsToFetch.size < 2 -> {
+                                    epgUrlsToFetch.add(downloadUrl)
+                                }
+                            }
+                        }
+                    }
+
+                    // 2. Respaldo directo si la vista de carpeta no responde
+                    if (discoveredEntries.isEmpty()) {
+                        discoveredEntries.add(
+                            DriveEntry(
+                                name = "CA.m3u",
+                                url = DEFAULT_AUTO_PLAYLIST_URL,
+                                plId = autoPlaylistIdFor("CA.m3u")
+                            )
+                        )
+                    }
+                }
+
                 val outcomes = coroutineScope {
-                    urls.map { targetUrl ->
+                    discoveredEntries.map { entry ->
                         async {
-                            val plId = autoPlaylistIdFor(targetUrl)
-                            val fetchResult = xtreamClient.fetchPlaylistText(targetUrl)
+                            val fetchResult = xtreamClient.fetchPlaylistText(entry.url)
                             val body = fetchResult.getOrNull()
                             val errMsg = fetchResult.exceptionOrNull()?.message.orEmpty()
                             if (body == null) {
-                                Log.w("PaMpA-TV", "Lista omitida ($targetUrl): $errMsg")
+                                Log.w("PaMpA-TV", "Lista omitida (${entry.name}): $errMsg")
                             }
                             FetchOutcome(
-                                url = targetUrl,
-                                plId = plId,
+                                entry = entry,
                                 body = body,
                                 isNotFound = errMsg.contains("404") || errMsg.contains("410"),
                                 errorMsg = errMsg
@@ -234,26 +310,31 @@ class IptvRepository(
 
                 var totalChannels = 0
                 var skippedCount = 0
+                var lastErrorReason: String? = null
                 val loadedIds = mutableSetOf<String>()
                 val loadedNames = mutableListOf<String>()
-                val epgUrlsToFetch = mutableSetOf<String>()
                 val plainUrlRegex = Regex("^https?://", setOf(RegexOption.MULTILINE, RegexOption.IGNORE_CASE))
 
                 outcomes.forEach { outcome ->
+                    val entry = outcome.entry
                     val body = outcome.body
                     if (body == null) {
                         skippedCount++
-                        // Si el servidor confirmó 404/410, omitir/eliminar esa lista automática previa
+                        if (outcome.errorMsg.isNotBlank() && lastErrorReason == null) {
+                            lastErrorReason = outcome.errorMsg
+                        }
                         if (outcome.isNotFound) {
-                            db.channelDao().deleteByPlaylist(outcome.plId)
-                            db.playlistDao().deleteById(outcome.plId)
+                            db.channelDao().deleteByPlaylist(entry.plId)
+                            db.playlistDao().deleteById(entry.plId)
                         }
                         return@forEach
                     }
 
                     val trimmed = body.removePrefix("\uFEFF").trimStart()
                     val looksLikeHtml = trimmed.startsWith("<!doctype html", ignoreCase = true) ||
-                        trimmed.startsWith("<html", ignoreCase = true)
+                        trimmed.startsWith("<html", ignoreCase = true) ||
+                        trimmed.contains("aes.js", ignoreCase = true) ||
+                        trimmed.contains("__test=", ignoreCase = true)
                     val looksLikePlaylist = !looksLikeHtml && (
                         trimmed.startsWith("#EXTM3U") ||
                             trimmed.contains("#EXTINF:") ||
@@ -261,22 +342,24 @@ class IptvRepository(
                         )
                     if (!looksLikePlaylist) {
                         skippedCount++
-                        Log.w("PaMpA-TV", "Contenido inválido omitido (${outcome.url})")
+                        if (looksLikeHtml) {
+                            lastErrorReason = "El archivo devolvió una página HTML en lugar de la lista M3U."
+                        }
+                        Log.w("PaMpA-TV", "Contenido inválido omitido (${entry.name})")
                         return@forEach
                     }
 
-                    val parsed = M3uParser.parse(trimmed, outcome.plId)
+                    val parsed = M3uParser.parse(trimmed, entry.plId)
                     if (parsed.channels.isEmpty()) {
                         skippedCount++
                         return@forEach
                     }
 
-                    val fileName = outcome.url.substringBefore('?').substringAfterLast('/').ifBlank { "Lista PaMpA" }
                     val playlist = PlaylistEntity(
-                        id = outcome.plId,
-                        name = "$fileName (apli.xo.je)",
+                        id = entry.plId,
+                        name = entry.name,
                         sourceType = "URL",
-                        sourceUrl = outcome.url,
+                        sourceUrl = entry.url,
                         epgUrl = parsed.epgUrl,
                         xtreamHost = null,
                         xtreamPort = null,
@@ -287,10 +370,12 @@ class IptvRepository(
                         enabled = true
                     )
                     db.playlistDao().upsert(playlist)
-                    db.channelDao().deleteByPlaylist(outcome.plId)
-                    db.channelDao().upsertAll(parsed.channels)
-                    loadedIds.add(outcome.plId)
-                    loadedNames.add(fileName)
+                    db.channelDao().deleteByPlaylist(entry.plId)
+                    parsed.channels.chunked(500).forEach { batch ->
+                        db.channelDao().upsertAll(batch)
+                    }
+                    loadedIds.add(entry.plId)
+                    loadedNames.add(entry.name)
                     totalChannels += parsed.channels.size
                     parsed.epgUrl?.let { if (epgUrlsToFetch.size < 2) epgUrlsToFetch.add(it) }
                 }
@@ -304,20 +389,23 @@ class IptvRepository(
                 epgUrlsToFetch.forEach { epgUrl ->
                     xtreamClient.fetchTextUrl(epgUrl).onSuccess { xml ->
                         val epg = XmltvParser.parse(xml)
-                        if (epg.isNotEmpty()) db.epgDao().upsertAll(epg)
+                        if (epg.isNotEmpty()) {
+                            epg.chunked(500).forEach { batch -> db.epgDao().upsertAll(batch) }
+                        }
                     }
                 }
                 SyncReport(
                     loadedCount = loadedIds.size,
                     totalChannels = totalChannels,
                     skippedCount = skippedCount,
-                    loadedNames = loadedNames
+                    loadedNames = loadedNames,
+                    lastErrorReason = lastErrorReason
                 )
             }
         }
 
-    private fun autoPlaylistIdFor(url: String): String {
-        val fileName = url.substringBefore('?').substringAfterLast('/').lowercase()
+    private fun autoPlaylistIdFor(urlOrName: String): String {
+        val fileName = urlOrName.substringBefore('?').substringAfterLast('/').lowercase()
         val slug = fileName.replace(Regex("[^a-z0-9]+"), "_").trim('_').ifBlank { "lista" }
         return "$AUTO_PLAYLIST_ID_PREFIX$slug"
     }
@@ -325,18 +413,11 @@ class IptvRepository(
     companion object {
         const val AUTO_PLAYLIST_ID_PREFIX = "pl_auto_"
         const val AUTO_PLAYLIST_ID = "pl_auto_apli"
-        const val DEFAULT_AUTO_PLAYLIST_URL = "https://apli.xo.je/listas/CA.m3u"
-        val AUTO_PLAYLIST_URLS = listOf(
-            "https://apli.xo.je/listas/CA.m3u",
-            "https://apli.xo.je/listas/CA.m3u8",
-            "https://apli.xo.je/listas/CB.m3u",
-            "https://apli.xo.je/listas/CB.m3u8",
-            "https://apli.xo.je/listas/CC.m3u",
-            "https://apli.xo.je/listas/CC.m3u8",
-            "https://apli.xo.je/listas/CD.m3u",
-            "https://apli.xo.je/listas/CD.m3u8",
-            "https://apli.xo.je/listas/CE.m3u",
-            "https://apli.xo.je/listas/CE.m3u8"
-        )
+        const val DEFAULT_DRIVE_FOLDER_ID = "1JE-VhX37lf_Nk8EkcjNLkLeHAMB2oPTJ"
+        const val DEFAULT_DRIVE_FOLDER_URL =
+            "https://drive.google.com/embeddedfolderview?id=$DEFAULT_DRIVE_FOLDER_ID#list"
+        const val DEFAULT_AUTO_PLAYLIST_URL =
+            "https://drive.usercontent.google.com/download?id=1y8BCfkppfzvVfbL9qWtk6eFgZkYRo0tF&export=download&confirm=t"
+        val AUTO_PLAYLIST_URLS = listOf(DEFAULT_AUTO_PLAYLIST_URL)
     }
 }
