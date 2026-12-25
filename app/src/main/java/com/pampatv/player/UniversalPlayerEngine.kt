@@ -33,7 +33,8 @@ data class PlayerTelemetry(
     val resolution: String = "Auto",
     val errorMessage: String? = null,
     val failoverTriggered: Boolean = false,
-    val retryCount: Int = 0
+    val retryCount: Int = 0,
+    val sessionId: Long = 0L
 )
 
 /**
@@ -50,6 +51,7 @@ class UniversalPlayerEngine(private val context: Context) {
     private var currentBuffer: BufferProfile? = null
     private var autoFailover: Boolean = true
     private var hardwareDecode: Boolean = true
+    private var sessionCounter: Long = 0L
 
     var exoPlayer: ExoPlayer? = null
         private set
@@ -74,17 +76,18 @@ class UniversalPlayerEngine(private val context: Context) {
         hardwareDecode = useHardwareDecode
 
         release()
-        _telemetry.value = PlayerTelemetry(
-            activeEngine = preferredEngine,
-            isBuffering = true,
-            errorMessage = null
-        )
-
+        val nextSession = ++sessionCounter
         if (preferredEngine == ActiveEngine.MEDIA3) {
             startMedia3(url, buffer, useHardwareDecode, userAgent)
         } else {
             startLibVlc(url, buffer, useHardwareDecode)
         }
+        _telemetry.value = PlayerTelemetry(
+            activeEngine = preferredEngine,
+            isBuffering = true,
+            errorMessage = null,
+            sessionId = nextSession
+        )
     }
 
     @OptIn(UnstableApi::class)
@@ -194,17 +197,20 @@ class UniversalPlayerEngine(private val context: Context) {
         val buffer = currentBuffer ?: return
         if (currentUrl.isBlank()) return
         release()
-        _telemetry.value = PlayerTelemetry(
-            activeEngine = target,
-            isBuffering = true,
-            failoverTriggered = failover,
-            retryCount = _telemetry.value.retryCount + 1
-        )
+        val nextSession = ++sessionCounter
+        val nextRetries = _telemetry.value.retryCount + 1
         if (target == ActiveEngine.MEDIA3) {
             startMedia3(currentUrl, buffer, hardwareDecode, currentUserAgent)
         } else {
             startLibVlc(currentUrl, buffer, hardwareDecode)
         }
+        _telemetry.value = PlayerTelemetry(
+            activeEngine = target,
+            isBuffering = true,
+            failoverTriggered = failover,
+            retryCount = nextRetries,
+            sessionId = nextSession
+        )
     }
 
     fun reconnect() {
@@ -214,10 +220,13 @@ class UniversalPlayerEngine(private val context: Context) {
     fun release() {
         exoPlayer?.release()
         exoPlayer = null
-        vlcPlayer?.stop()
-        vlcPlayer?.release()
+        vlcPlayer?.let { vp ->
+            runCatching { vp.detachViews() }
+            runCatching { vp.stop() }
+            runCatching { vp.release() }
+        }
         vlcPlayer = null
-        libVlc?.release()
+        libVlc?.let { lv -> runCatching { lv.release() } }
         libVlc = null
     }
 }
