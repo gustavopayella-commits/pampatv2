@@ -33,7 +33,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,8 +53,49 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.pampatv.player.data.local.ChannelEntity
+import com.pampatv.player.data.local.EpgProgramEntity
+import com.pampatv.player.ui.components.TvOutlinedTextField
 import com.pampatv.player.ui.components.tvFocusBorder
 import com.pampatv.player.ui.theme.PampaColors
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+internal data class EpgMatchInfo(
+    val current: EpgProgramEntity? = null,
+    val next: EpgProgramEntity? = null,
+    val progress: Float = 0f
+)
+
+internal fun matchEpgForChannel(
+    channel: ChannelEntity,
+    programs: List<EpgProgramEntity>,
+    nowMs: Long = System.currentTimeMillis()
+): EpgMatchInfo {
+    if (programs.isEmpty()) return EpgMatchInfo()
+    val idLower = channel.tvgId.orEmpty().lowercase()
+    val nameLower = (channel.tvgName ?: channel.name).lowercase()
+    val chIdLower = channel.id.lowercase()
+    val matched = programs
+        .filter { p ->
+            val target = p.channelId.lowercase()
+            (idLower.isNotBlank() && target == idLower) || target == chIdLower || target == nameLower
+        }
+        .sortedBy { it.startMs }
+    val current = matched.firstOrNull { it.startMs <= nowMs && nowMs < it.endMs }
+    val next = matched.firstOrNull { it.startMs > nowMs }
+    val progress = if (current != null && current.endMs > current.startMs) {
+        ((nowMs - current.startMs).toFloat() / (current.endMs - current.startMs).toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    return EpgMatchInfo(current = current, next = next, progress = progress)
+}
+
+internal fun formatEpgTime(ms: Long): String {
+    val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+    return fmt.format(Date(ms))
+}
 
 @Composable
 fun ChannelListScreen(
@@ -70,7 +110,8 @@ fun ChannelListScreen(
     onOpenAdmin: (() -> Unit)? = null,
     syncStatusMessage: String? = null,
     isSyncing: Boolean = false,
-    onRetrySync: (() -> Unit)? = null
+    onRetrySync: (() -> Unit)? = null,
+    epgPrograms: List<EpgProgramEntity> = emptyList()
 ) {
     var localQuery by remember { mutableStateOf("") }
     val activeQuery = externalQuery ?: localQuery
@@ -216,7 +257,7 @@ fun ChannelListScreen(
             // Mobile search input (desktop/TV uses top bar search)
             if (externalQuery == null) {
                 Spacer(modifier = Modifier.height(10.dp))
-                OutlinedTextField(
+                TvOutlinedTextField(
                     value = localQuery,
                     onValueChange = { localQuery = it },
                     placeholder = { Text("Buscar canal o categoría...", color = PampaColors.TextMuted, fontSize = 13.sp) },
@@ -225,6 +266,7 @@ fun ChannelListScreen(
                     },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
+                    cornerRadiusDp = 12,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = PampaColors.ElectricBlue,
                         unfocusedBorderColor = PampaColors.BorderHairline,
@@ -290,7 +332,7 @@ fun ChannelListScreen(
                                         modifier = Modifier.tvFocusBorder(cornerRadiusDp = 10)
                                     ) {
                                         Text(
-                                            text = if (isSyncing) "Actualizando..." else "Actualizar listas (CA–CE)",
+                                            text = if (isSyncing) "Actualizando..." else "Actualizar lista",
                                             color = PampaColors.DeepBlack,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 13.sp
@@ -319,7 +361,7 @@ fun ChannelListScreen(
                                         modifier = Modifier.tvFocusBorder(cornerRadiusDp = 10)
                                     ) {
                                         Text(
-                                            text = if (isSyncing) "Actualizando..." else "Actualizar listas (CA–CE)",
+                                            text = if (isSyncing) "Actualizando..." else "Actualizar lista",
                                             color = PampaColors.DeepBlack,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 13.sp
@@ -343,14 +385,16 @@ fun ChannelListScreen(
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = cardMinWidth),
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentPadding = PaddingValues(bottom = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(filtered, key = { it.id }) { ch ->
+                        val epgInfo = remember(ch.id, epgPrograms) { matchEpgForChannel(ch, epgPrograms) }
                         DemoChannelCard(
                             channel = ch,
+                            epgInfo = epgInfo,
                             onPlay = { onPlayChannel(ch) },
                             onToggleFavorite = { onToggleFavorite(ch) }
                         )
@@ -364,6 +408,7 @@ fun ChannelListScreen(
 @Composable
 private fun DemoChannelCard(
     channel: ChannelEntity,
+    epgInfo: EpgMatchInfo,
     onPlay: () -> Unit,
     onToggleFavorite: () -> Unit
 ) {
@@ -413,6 +458,43 @@ private fun DemoChannelCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+        }
+
+        val currentProg = epgInfo.current
+        if (currentProg != null) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Ahora: ${currentProg.title}",
+                    color = PampaColors.NeonGreen,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(Color(0x22FFFFFF))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(epgInfo.progress.coerceIn(0.02f, 1f))
+                            .height(3.dp)
+                            .background(Brush.horizontalGradient(listOf(PampaColors.NeonGreen, PampaColors.ElectricBlue)))
+                    )
+                }
+                if (epgInfo.next != null) {
+                    Text(
+                        text = "Sigue: ${epgInfo.next.title}",
+                        color = PampaColors.TextMuted,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
 

@@ -22,9 +22,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import com.pampatv.player.data.remote.XtreamCredentials
 import com.pampatv.player.data.repository.IptvRepository
 import com.pampatv.player.data.security.AdminAuthManager
+import com.pampatv.player.ui.components.TvOutlinedTextField
 import com.pampatv.player.ui.components.tvFocusBorder
 import com.pampatv.player.ui.theme.PampaColors
 import kotlinx.coroutines.launch
@@ -55,15 +56,17 @@ fun AdminPanelScreen(
 ) {
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+    val loadedPlaylists by repository.playlists.collectAsState(initial = emptyList())
     var unlocked by remember { mutableStateOf(false) }
     var passwordInput by remember { mutableStateOf("") }
     var statusMsg by remember { mutableStateOf("") }
+    var isBusy by remember { mutableStateOf(false) }
 
     // Campos de importación
     var listName by remember { mutableStateOf("Mi Lista IPTV") }
     var m3uUrl by remember { mutableStateOf("") }
     var xtreamHost by remember { mutableStateOf("") }
-    var xtreamPort by remember { mutableStateOf("8080") }
+    var xtreamPort by remember { mutableStateOf("") }
     var xtreamUser by remember { mutableStateOf("") }
     var xtreamPass by remember { mutableStateOf("") }
     var directUrl by remember { mutableStateOf("") }
@@ -71,11 +74,14 @@ fun AdminPanelScreen(
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
+                isBusy = true
+                statusMsg = "Procesando archivo..."
                 val res = repository.importFromUri(listName, uri, uri.lastPathSegment ?: "lista.m3u")
                 statusMsg = res.fold(
-                    onSuccess = { "Importados $it registros correctamente." },
+                    onSuccess = { "Importados $it canales correctamente." },
                     onFailure = { "Error: ${it.localizedMessage}" }
                 )
+                isBusy = false
             }
         }
     }
@@ -117,14 +123,14 @@ fun AdminPanelScreen(
 
         if (!unlocked) {
             Text(
-                "Ingresa la clave fija de administrador para gestionar listas IPTV.",
+                "Ingresá la contraseña de administrador para gestionar listas IPTV.",
                 color = PampaColors.TextMuted,
                 fontSize = 13.sp
             )
-            OutlinedTextField(
+            TvOutlinedTextField(
                 value = passwordInput,
                 onValueChange = { passwordInput = it },
-                label = { Text("Clave de administrador") },
+                label = { Text("Contraseña de administrador") },
                 visualTransformation = PasswordVisualTransformation(),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -135,11 +141,11 @@ fun AdminPanelScreen(
                             passwordInput = ""
                             statusMsg = "Acceso autorizado."
                         } else {
-                            statusMsg = "Clave incorrecta."
+                            statusMsg = "Contraseña incorrecta."
                         }
                     }
                 ),
-                modifier = Modifier.fillMaxWidth().tvFocusBorder(cornerRadiusDp = 10)
+                modifier = Modifier.fillMaxWidth()
             )
             Button(
                 onClick = {
@@ -148,7 +154,7 @@ fun AdminPanelScreen(
                         passwordInput = ""
                         statusMsg = "Acceso autorizado."
                     } else {
-                        statusMsg = "Clave incorrecta."
+                        statusMsg = "Contraseña incorrecta."
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = PampaColors.NeonGreen),
@@ -160,19 +166,20 @@ fun AdminPanelScreen(
             return@Column
         }
 
-        OutlinedTextField(
+        TvOutlinedTextField(
             value = listName,
             onValueChange = { listName = it },
             label = { Text("Nombre de la lista") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-            modifier = Modifier.fillMaxWidth().tvFocusBorder(cornerRadiusDp = 10)
+            modifier = Modifier.fillMaxWidth()
         )
 
         // A. Archivo M3U/M3U8/TXT/XMLTV/ZIP
         Button(
             onClick = { filePicker.launch(arrayOf("*/*")) },
+            enabled = !isBusy,
             colors = ButtonDefaults.buttonColors(containerColor = PampaColors.ElectricBlue),
             modifier = Modifier.fillMaxWidth().tvFocusBorder(cornerRadiusDp = 12)
         ) {
@@ -180,59 +187,63 @@ fun AdminPanelScreen(
         }
 
         // B. URL
-        OutlinedTextField(
+        TvOutlinedTextField(
             value = m3uUrl,
             onValueChange = { m3uUrl = it },
             label = { Text("URL HTTP/HTTPS (.m3u / .m3u8)") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { focusManager.moveFocus(FocusDirection.Down) }),
-            modifier = Modifier.fillMaxWidth().tvFocusBorder(cornerRadiusDp = 10)
+            modifier = Modifier.fillMaxWidth()
         )
         Button(
             onClick = {
                 scope.launch {
+                    isBusy = true
+                    statusMsg = "Descargando lista..."
                     val res = repository.importFromUrl(listName, m3uUrl)
                     statusMsg = res.fold(
                         onSuccess = { "Lista URL cargada: $it canales." },
                         onFailure = { "Error URL: ${it.localizedMessage}" }
                     )
+                    isBusy = false
                 }
             },
+            enabled = !isBusy && m3uUrl.isNotBlank(),
             modifier = Modifier.fillMaxWidth().tvFocusBorder(cornerRadiusDp = 12)
-        ) { Text("Cargar desde URL") }
+        ) { Text(if (isBusy) "Cargando..." else "Cargar desde URL") }
 
         // C. Xtream Codes
         Spacer(modifier = Modifier.height(6.dp))
         Text("Xtream Codes", color = PampaColors.NeonGreen, fontWeight = FontWeight.SemiBold)
-        OutlinedTextField(
+        TvOutlinedTextField(
             value = xtreamHost,
             onValueChange = { xtreamHost = it },
             label = { Text("Servidor") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-            modifier = Modifier.fillMaxWidth().tvFocusBorder(cornerRadiusDp = 10)
+            modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        TvOutlinedTextField(
             value = xtreamPort,
             onValueChange = { xtreamPort = it },
-            label = { Text("Puerto") },
+            label = { Text("Puerto (opcional)") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-            modifier = Modifier.fillMaxWidth().tvFocusBorder(cornerRadiusDp = 10)
+            modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        TvOutlinedTextField(
             value = xtreamUser,
             onValueChange = { xtreamUser = it },
             label = { Text("Usuario") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-            modifier = Modifier.fillMaxWidth().tvFocusBorder(cornerRadiusDp = 10)
+            modifier = Modifier.fillMaxWidth()
         )
-        OutlinedTextField(
+        TvOutlinedTextField(
             value = xtreamPass,
             onValueChange = { xtreamPass = it },
             label = { Text("Contraseña") },
@@ -240,48 +251,93 @@ fun AdminPanelScreen(
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { focusManager.moveFocus(FocusDirection.Down) }),
-            modifier = Modifier.fillMaxWidth().tvFocusBorder(cornerRadiusDp = 10)
+            modifier = Modifier.fillMaxWidth()
         )
         Button(
             onClick = {
                 scope.launch {
+                    isBusy = true
+                    statusMsg = "Conectando Xtream..."
                     val res = repository.importFromXtream(listName, XtreamCredentials(xtreamHost, xtreamPort, xtreamUser, xtreamPass))
                     statusMsg = res.fold(
                         onSuccess = { "Xtream Codes cargado: $it canales." },
                         onFailure = { "Error Xtream: ${it.localizedMessage}" }
                     )
+                    isBusy = false
                 }
             },
+            enabled = !isBusy && xtreamHost.isNotBlank() && xtreamUser.isNotBlank() && xtreamPass.isNotBlank(),
             modifier = Modifier.fillMaxWidth().tvFocusBorder(cornerRadiusDp = 12)
-        ) { Text("Conectar Xtream Codes") }
+        ) { Text(if (isBusy) "Conectando..." else "Conectar Xtream Codes") }
 
         // D. Conexión directa IP:Puerto
         Spacer(modifier = Modifier.height(6.dp))
         Text("Conexión directa (IP:PUERTO / HLS / DASH / RTSP)", color = PampaColors.NeonGreen, fontWeight = FontWeight.SemiBold)
-        OutlinedTextField(
+        TvOutlinedTextField(
             value = directUrl,
             onValueChange = { directUrl = it },
             label = { Text("http://192.168.1.10:8080/live.ts o rtsp://...") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { focusManager.moveFocus(FocusDirection.Down) }),
-            modifier = Modifier.fillMaxWidth().tvFocusBorder(cornerRadiusDp = 10)
+            modifier = Modifier.fillMaxWidth()
         )
         Button(
             onClick = {
                 scope.launch {
+                    isBusy = true
                     val res = repository.importDirectStream(listName, directUrl)
                     statusMsg = res.fold(
                         onSuccess = { "Flujo directo agregado." },
                         onFailure = { "Error: ${it.localizedMessage}" }
                     )
+                    isBusy = false
                 }
             },
+            enabled = !isBusy && directUrl.isNotBlank(),
             modifier = Modifier.fillMaxWidth().tvFocusBorder(cornerRadiusDp = 12)
         ) { Text("Agregar conexión directa") }
 
         if (statusMsg.isNotBlank()) {
             Text(statusMsg, color = PampaColors.ElectricBlue, fontSize = 14.sp)
+        }
+
+        if (loadedPlaylists.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                "Listas cargadas (${loadedPlaylists.size})",
+                color = PampaColors.NeonGreen,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp
+            )
+            loadedPlaylists.forEach { pl ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(PampaColors.SurfaceElevated)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(pl.name, color = PampaColors.TextPrimary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${pl.channelCount} canales · ${pl.sourceType}", color = PampaColors.TextMuted, fontSize = 11.sp)
+                    }
+                    Button(
+                        onClick = { scope.launch { repository.deletePlaylist(pl.id) } },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = PampaColors.Danger),
+                        modifier = Modifier.tvFocusBorder(cornerRadiusDp = 10)
+                    ) { Text("Eliminar", fontSize = 11.sp, maxLines = 1) }
+                }
+            }
+            Button(
+                onClick = onBack,
+                colors = ButtonDefaults.buttonColors(containerColor = PampaColors.NeonGreen),
+                modifier = Modifier.fillMaxWidth().tvFocusBorder(cornerRadiusDp = 12)
+            ) {
+                Text("Ver TV en vivo", color = PampaColors.DeepBlack, fontWeight = FontWeight.Bold)
+            }
         }
         Spacer(modifier = Modifier.height(16.dp))
     }

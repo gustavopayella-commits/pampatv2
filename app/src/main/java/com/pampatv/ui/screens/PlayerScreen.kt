@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -49,7 +50,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.ui.PlayerView
 import com.pampatv.player.data.local.ChannelEntity
+import com.pampatv.player.data.local.EpgProgramEntity
 import com.pampatv.player.data.remote.BufferProfile
+import androidx.compose.ui.graphics.Brush
 import com.pampatv.player.player.ActiveEngine
 import com.pampatv.player.player.UniversalPlayerEngine
 import com.pampatv.player.ui.components.tvFocusBorder
@@ -66,7 +69,8 @@ fun PlayerScreen(
     onClose: () -> Unit,
     onRecordHistory: (ChannelEntity, String) -> Unit,
     onDrawerStateChange: (Boolean) -> Unit = {},
-    controlsVisibleTick: Int = 0
+    controlsVisibleTick: Int = 0,
+    epgPrograms: List<EpgProgramEntity> = emptyList()
 ) {
     val context = LocalContext.current
     val engine = remember { UniversalPlayerEngine(context) }
@@ -74,6 +78,10 @@ fun PlayerScreen(
     var showDrawer by remember { mutableStateOf(false) }
     var showTechInfo by remember { mutableStateOf(true) }
     var showZapOsd by remember { mutableStateOf(true) }
+
+    val epgInfo = remember(channel.id, epgPrograms) {
+        matchEpgForChannel(channel, epgPrograms)
+    }
 
     val currentIndex = remember(allChannels, channel.id) {
         allChannels.indexOfFirst { it.id == channel.id }.coerceAtLeast(0)
@@ -173,6 +181,18 @@ fun PlayerScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    val curProg = epgInfo.current
+                    if (curProg != null) {
+                        val timeRange = "${formatEpgTime(curProg.startMs)}–${formatEpgTime(curProg.endMs)}"
+                        val nextSuffix = epgInfo.next?.let { " · Sigue: ${it.title}" }.orEmpty()
+                        Text(
+                            text = "Ahora: ${curProg.title} ($timeRange)$nextSuffix",
+                            color = PampaColors.NeonGreen,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     Text(
                         "${telemetry.activeEngine.name} · ${channel.protocol} · ${channel.videoCodec}/${channel.audioCodec} · ${telemetry.resolution} · ${bufferProfile.minBufferMs}ms",
                         color = PampaColors.ElectricBlue,
@@ -286,6 +306,39 @@ fun PlayerScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    val zapProg = epgInfo.current
+                    if (zapProg != null) {
+                        Text(
+                            text = "Ahora: ${zapProg.title} (${formatEpgTime(zapProg.startMs)}–${formatEpgTime(zapProg.endMs)})",
+                            color = PampaColors.NeonGreen,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.9f)
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(Color(0x28FFFFFF))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(epgInfo.progress.coerceIn(0.02f, 1f))
+                                    .height(3.dp)
+                                    .background(Brush.horizontalGradient(listOf(PampaColors.NeonGreen, PampaColors.ElectricBlue)))
+                            )
+                        }
+                        if (epgInfo.next != null) {
+                            Text(
+                                text = "Sigue: ${epgInfo.next.title}",
+                                color = PampaColors.TextMuted,
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                     Text(
                         text = "▲ Arriba: Siguiente · ▼ Abajo: Anterior",
                         color = PampaColors.ElectricBlue,
@@ -309,6 +362,7 @@ fun PlayerScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(allChannels, key = { it.id }) { item ->
+                    val itemEpg = remember(item.id, epgPrograms) { matchEpgForChannel(item, epgPrograms).current }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -322,7 +376,11 @@ fun PlayerScreen(
                             .padding(12.dp)
                     ) {
                         Text(item.name, color = PampaColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${item.groupTitle} · ${item.protocol}", color = PampaColors.TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (itemEpg != null) {
+                            Text("Ahora: ${itemEpg.title}", color = PampaColors.NeonGreen, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        } else {
+                            Text("${item.groupTitle} · ${item.protocol}", color = PampaColors.TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }
