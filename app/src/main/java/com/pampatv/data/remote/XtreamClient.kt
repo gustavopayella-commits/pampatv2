@@ -160,35 +160,86 @@ class XtreamClient(
         executeText(url)
     }
 
-    suspend fun fetchPlaylistText(url: String): Result<String> = withContext(Dispatchers.IO) {
-        val primary = executeText(url, "VLC/3.0.20 LibVLC/3.0.20")
-        if (primary.isSuccess) {
-            val body = primary.getOrNull().orEmpty().trimStart()
-            val isHtml = body.startsWith("<!doctype html", ignoreCase = true) ||
-                body.startsWith("<html", ignoreCase = true)
-            if (!isHtml) return@withContext primary
+    private fun normalizeGoogleDriveUrl(rawUrl: String): String {
+        val fileMatch = Regex("""drive\.google\.com/file/d/([a-zA-Z0-9_-]{10,})""", RegexOption.IGNORE_CASE).find(rawUrl)
+        val openMatch = Regex("""drive\.google\.com/(?:open|uc)\?[^#]*\bid=([a-zA-Z0-9_-]{10,})""", RegexOption.IGNORE_CASE).find(rawUrl)
+        val fileId = fileMatch?.groupValues?.getOrNull(1) ?: openMatch?.groupValues?.getOrNull(1)
+        return if (!fileId.isNullOrBlank()) {
+            "https://drive.usercontent.google.com/download?id=$fileId&export=download&confirm=t"
         } else {
-            val msg = primary.exceptionOrNull()?.message.orEmpty()
-            // Si el servidor confirmó 404/410, no insistir
-            if (msg.contains("404") || msg.contains("410")) return@withContext primary
+            rawUrl
+        }
+    }
+
+    private fun isGoogleDriveSignIn(raw: String): Boolean {
+        val lower = raw.take(4000).lowercase()
+        return lower.contains("google drive: sign-in") ||
+            (lower.contains("accounts.google.com") && lower.contains("servicelogin"))
+    }
+
+    private fun isAntiBotOrHtml(raw: String): Boolean {
+        val body = raw.removePrefix("\uFEFF").trimStart()
+        return body.startsWith("<!doctype html", ignoreCase = true) ||
+            body.startsWith("<html", ignoreCase = true) ||
+            body.contains("aes.js", ignoreCase = true) ||
+            body.contains("__test=", ignoreCase = true) ||
+            body.contains("slowAES.decrypt", ignoreCase = true)
+    }
+
+    suspend fun fetchPlaylistText(url: String): Result<String> = withContext(Dispatchers.IO) {
+        val effectiveUrl = normalizeGoogleDriveUrl(url)
+        val userAgents = listOf(
+            "VLC/3.0.20 LibVLC/3.0.20",
+            "IPTVSmartersPro",
+            "Mozilla/5.0 (Linux; Android 12; TV Box) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        )
+        var lastResult: Result<String>? = null
+        var sawHtmlChallenge = false
+        var sawPrivateDrive = false
+
+        for (ua in userAgents) {
+            val res = executeText(effectiveUrl, ua)
+            lastResult = res
+            if (res.isSuccess) {
+                val body = res.getOrNull().orEmpty()
+                if (isGoogleDriveSignIn(body)) {
+                    sawPrivateDrive = true
+                    break
+                }
+                if (!isAntiBotOrHtml(body) && body.isNotBlank()) {
+                    return@withContext res
+                }
+                sawHtmlChallenge = true
+            } else {
+                val msg = res.exceptionOrNull()?.message.orEmpty()
+                if (msg.contains("404") || msg.contains("410")) return@withContext res
+            }
         }
 
-        // Reintento con User-Agent IPTV alternativo
-        val altUa = executeText(url, "IPTVSmartersPro")
-        if (altUa.isSuccess) {
-            val body = altUa.getOrNull().orEmpty().trimStart()
-            val isHtml = body.startsWith("<!doctype html", ignoreCase = true) ||
-                body.startsWith("<html", ignoreCase = true)
-            if (!isHtml) return@withContext altUa
+        if (sawPrivateDrive) {
+            return@withContext Result.failure(
+                IllegalStateException("El archivo de Google Drive es privado. Cambiá el permiso a \"Cualquier persona con el enlace\" (Lector).")
+            )
         }
 
-        // Reintento HTTP plano para TV Box antiguas con problemas TLS/SSL
-        if (url.startsWith("https://", ignoreCase = true)) {
-            val httpUrl = "http://" + url.removePrefix("https://").removePrefix("HTTPS://")
+        // Reintento HTTP plano para TV Box antiguas con problemas TLS/SSL (no aplica a Google Drive)
+        if (effectiveUrl.startsWith("https://", ignoreCase = true) && !effectiveUrl.contains("google.com", ignoreCase = true)) {
+            val httpUrl = effectiveUrl.replaceFirst(Regex("^https://", RegexOption.IGNORE_CASE), "http://")
             val httpRes = executeText(httpUrl, "VLC/3.0.20 LibVLC/3.0.20")
-            if (httpRes.isSuccess) return@withContext httpRes
+            if (httpRes.isSuccess) {
+                val body = httpRes.getOrNull().orEmpty()
+                if (!isAntiBotOrHtml(body) && body.isNotBlank()) {
+                    return@withContext httpRes
+                }
+                sawHtmlChallenge = true
+            }
         }
 
-        primary
+        if (sawHtmlChallenge) {
+            return@withContext Result.failure(
+                IllegalStateException("El servidor devolvió una página HTML o filtro anti-bot en lugar de la lista M3U.")
+            )
+        }
+        lastResult ?: Result.failure(IllegalStateException("No se pudo descargar la lista."))
     }
 }
