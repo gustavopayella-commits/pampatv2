@@ -35,7 +35,8 @@ data class PlayerTelemetry(
     val errorMessage: String? = null,
     val failoverTriggered: Boolean = false,
     val retryCount: Int = 0,
-    val sessionId: Long = 0L
+    val sessionId: Long = 0L,
+    val isDeadStream: Boolean = false
 )
 
 /**
@@ -158,12 +159,24 @@ class UniversalPlayerEngine(private val context: Context) {
                     }
 
                     override fun onPlayerError(error: PlaybackException) {
-                        if (autoFailover) {
+                        val cause = error.cause
+                        val isHttpDead = cause is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException &&
+                            cause.responseCode in setOf(404, 410, 502, 503, 520, 521, 522, 523, 524, 525, 526)
+                        val isMissing = error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
+                        if (isHttpDead || isMissing) {
+                            _telemetry.value = _telemetry.value.copy(
+                                isBuffering = false,
+                                isPlaying = false,
+                                isDeadStream = true,
+                                errorMessage = "Canal caído o no disponible (${if (cause is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) "HTTP ${cause.responseCode}" else "404"})."
+                            )
+                        } else if (autoFailover) {
                             switchEngine(ActiveEngine.LIBVLC, failover = true)
                         } else {
                             _telemetry.value = _telemetry.value.copy(
                                 isBuffering = false,
                                 isPlaying = false,
+                                isDeadStream = false,
                                 errorMessage = "Media3: ${error.localizedMessage ?: "Error de flujo"}"
                             )
                         }
@@ -202,6 +215,7 @@ class UniversalPlayerEngine(private val context: Context) {
                     VlcMediaPlayer.Event.EncounteredError -> _telemetry.value = _telemetry.value.copy(
                         isPlaying = false,
                         isBuffering = false,
+                        isDeadStream = _telemetry.value.failoverTriggered,
                         errorMessage = "LibVLC: no se pudo abrir el flujo."
                     )
                 }
