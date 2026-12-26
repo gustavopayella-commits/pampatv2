@@ -18,6 +18,7 @@ import com.pampatv.player.data.remote.BufferProfile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
@@ -52,6 +53,7 @@ class UniversalPlayerEngine(private val context: Context) {
     private var autoFailover: Boolean = true
     private var hardwareDecode: Boolean = true
     private var sessionCounter: Long = 0L
+    private val sharedConnectionPool = ConnectionPool(4, 30, TimeUnit.SECONDS)
 
     var exoPlayer: ExoPlayer? = null
         private set
@@ -92,22 +94,38 @@ class UniversalPlayerEngine(private val context: Context) {
 
     @OptIn(UnstableApi::class)
     private fun startMedia3(url: String, buffer: BufferProfile, hwDecode: Boolean, userAgent: String?) {
+        val isTsStream = url.contains(".ts", ignoreCase = true) ||
+            url.contains("output=ts", ignoreCase = true) ||
+            url.contains("mpegts", ignoreCase = true)
+        val readTimeoutSec = if (isTsStream) maxOf(buffer.timeoutSec, 20) else buffer.timeoutSec
         val okHttp = OkHttpClient.Builder()
+            .connectionPool(sharedConnectionPool)
             .connectTimeout(buffer.timeoutSec.toLong(), TimeUnit.SECONDS)
-            .readTimeout(buffer.timeoutSec.toLong(), TimeUnit.SECONDS)
+            .readTimeout(readTimeoutSec.toLong(), TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
             .followRedirects(true)
+            .followSslRedirects(true)
             .build()
 
         val dataSourceFactory = OkHttpDataSource.Factory(okHttp)
-            .setUserAgent(userAgent ?: "PaMpA-TV/1.0 (Android TV; Media3)")
+            .setUserAgent(userAgent ?: "VLC/3.0.20 LibVLC/3.0.20")
+            .setDefaultRequestProperties(
+                mapOf(
+                    "Accept" to "*/*",
+                    "Accept-Encoding" to "identity",
+                    "Connection" to "keep-alive"
+                )
+            )
+
+        val safeMin = buffer.minBufferMs.coerceIn(1000, 30000)
+        val safeMax = maxOf(buffer.maxBufferMs, safeMin + 2000).coerceAtMost(60000)
+        val safeStart = buffer.playbackStartMs.coerceIn(500, safeMin)
+        val safeRebuffer = buffer.rebufferMs.coerceIn(1000, safeMin)
 
         val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(
-                buffer.minBufferMs,
-                buffer.maxBufferMs,
-                buffer.playbackStartMs,
-                buffer.rebufferMs
-            )
+            .setBufferDurationsMs(safeMin, safeMax, safeStart, safeRebuffer)
+            .setBackBuffer(2500, true)
+            .setPrioritizeTimeOverSizeThresholds(true)
             .build()
 
         val renderersFactory = DefaultRenderersFactory(context).apply {
@@ -159,10 +177,15 @@ class UniversalPlayerEngine(private val context: Context) {
     }
 
     private fun startLibVlc(url: String, buffer: BufferProfile, hwDecode: Boolean) {
+        val cacheMs = buffer.minBufferMs.coerceIn(1500, 10000)
         val options = arrayListOf(
-            "--network-caching=${buffer.minBufferMs}",
-            "--live-caching=${buffer.minBufferMs}",
-            "--file-caching=${buffer.minBufferMs}",
+            "--network-caching=$cacheMs",
+            "--live-caching=$cacheMs",
+            "--file-caching=$cacheMs",
+            "--sout-mux-caching=1500",
+            "--http-reconnect",
+            "--clock-jitter=0",
+            "--clock-synchro=0",
             "--drop-late-frames",
             "--skip-frames"
         )
@@ -185,7 +208,12 @@ class UniversalPlayerEngine(private val context: Context) {
             }
             val media = Media(libVlc, Uri.parse(url)).apply {
                 setHWDecoderEnabled(hwDecode, false)
-                addOption(":network-caching=${buffer.minBufferMs}")
+                addOption(":network-caching=$cacheMs")
+                addOption(":live-caching=$cacheMs")
+                addOption(":clock-jitter=0")
+                addOption(":http-reconnect")
+                val ua = currentUserAgent?.takeIf { it.isNotBlank() } ?: "VLC/3.0.20 LibVLC/3.0.20"
+                addOption(":http-user-agent=$ua")
             }
             this.media = media
             media.release()
