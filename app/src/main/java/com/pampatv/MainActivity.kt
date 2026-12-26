@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pampatv.player.data.local.ChannelEntity
+import com.pampatv.player.data.remote.DeadChannelFilter
 import com.pampatv.player.ui.components.CrumpledPaperSplash
 import com.pampatv.player.ui.components.TvOutlinedTextField
 import com.pampatv.player.ui.components.tvFocusBorder
@@ -147,6 +148,30 @@ class MainActivity : ComponentActivity() {
                 var appSettings by remember {
                     mutableStateOf(loadAppSettings(this@MainActivity, hardware.isLowRamDevice))
                 }
+                val deadUrls by DeadChannelFilter.deadUrls.collectAsState()
+                val isScanningDead by DeadChannelFilter.isScanning.collectAsState()
+                val deadScanProgress by DeadChannelFilter.scanProgress.collectAsState()
+
+                LaunchedEffect(Unit) {
+                    DeadChannelFilter.ensureLoaded(this@MainActivity)
+                }
+
+                LaunchedEffect(channels, appSettings.autoFilterDeadChannels) {
+                    if (appSettings.autoFilterDeadChannels && channels.isNotEmpty()) {
+                        DeadChannelFilter.scanChannels(this@MainActivity, channels, forceRescan = false)
+                    }
+                }
+
+                val filterActive = appSettings.autoFilterDeadChannels
+                val visibleChannels = remember(channels, deadUrls, filterActive) {
+                    if (!filterActive) channels
+                    else channels.filter { DeadChannelFilter.normalizeUrl(it.streamUrl) !in deadUrls }
+                }
+                val visibleFavorites = remember(favorites, deadUrls, filterActive) {
+                    if (!filterActive) favorites
+                    else favorites.filter { DeadChannelFilter.normalizeUrl(it.streamUrl) !in deadUrls }
+                }
+                val omittedDeadCount = (channels.size - visibleChannels.size).coerceAtLeast(0)
 
                 isPlayerOpen = activeChannel != null
                 isPlayerDrawerOpen = playerDrawerOpen
@@ -159,16 +184,16 @@ class MainActivity : ComponentActivity() {
                 // Enlazar teclas físicas CH+, CH-, PAGE y MENU del control remoto
                 onChannelUp = {
                     val cur = activeChannel
-                    if (cur != null && channels.isNotEmpty()) {
-                        val idx = channels.indexOfFirst { it.id == cur.id }
-                        activeChannel = channels[(idx + 1).mod(channels.size)]
+                    if (cur != null && visibleChannels.isNotEmpty()) {
+                        val idx = visibleChannels.indexOfFirst { it.id == cur.id }
+                        activeChannel = visibleChannels[(idx + 1).mod(visibleChannels.size)]
                     }
                 }
                 onChannelDown = {
                     val cur = activeChannel
-                    if (cur != null && channels.isNotEmpty()) {
-                        val idx = channels.indexOfFirst { it.id == cur.id }
-                        activeChannel = channels[(idx - 1 + channels.size).mod(channels.size)]
+                    if (cur != null && visibleChannels.isNotEmpty()) {
+                        val idx = visibleChannels.indexOfFirst { it.id == cur.id }
+                        activeChannel = visibleChannels[(idx - 1 + visibleChannels.size).mod(visibleChannels.size)]
                     }
                 }
                 onToggleMenu = {
@@ -194,7 +219,7 @@ class MainActivity : ComponentActivity() {
                 if (current != null) {
                     PlayerScreen(
                         channel = current,
-                        allChannels = channels,
+                        allChannels = visibleChannels,
                         bufferProfile = appSettings.buffer,
                         onSelectChannel = { activeChannel = it },
                         onClose = {
@@ -208,7 +233,15 @@ class MainActivity : ComponentActivity() {
                         epgPrograms = epgPrograms,
                         preferredEngine = appSettings.enginePreference,
                         decoderPreference = appSettings.decoderPreference,
-                        allowFailover = appSettings.autoFailover
+                        allowFailover = appSettings.autoFailover,
+                        onMarkChannelDead = { ch ->
+                            if (appSettings.autoFilterDeadChannels) {
+                                DeadChannelFilter.markDead(this@MainActivity, ch.streamUrl)
+                            }
+                        },
+                        onMarkChannelAlive = { ch ->
+                            DeadChannelFilter.markAlive(this@MainActivity, ch.streamUrl)
+                        }
                     )
                 } else {
                     val sectionLabel = NAV_ENTRIES.firstOrNull { it.route == route }?.label ?: "PaMpA-TV"
@@ -227,7 +260,7 @@ class MainActivity : ComponentActivity() {
                             when (route) {
                                 "live" -> ChannelListScreen(
                                     title = "TV en vivo",
-                                    channels = channels,
+                                    channels = visibleChannels,
                                     onPlayChannel = { activeChannel = it },
                                     onToggleFavorite = { ch -> scope.launch { repository.toggleFavorite(ch.id, !ch.isFavorite) } },
                                     onRemoveDuplicates = { scope.launch { repository.removeDuplicates() } },
@@ -238,11 +271,13 @@ class MainActivity : ComponentActivity() {
                                     syncStatusMessage = syncStatusMessage,
                                     isSyncing = isSyncing,
                                     onRetrySync = { app.triggerPlaylistSync() },
-                                    epgPrograms = epgPrograms
+                                    epgPrograms = epgPrograms,
+                                    omittedDeadCount = omittedDeadCount,
+                                    deadScanProgress = if (isScanningDead) deadScanProgress else null
                                 )
                                 "favorites" -> ChannelListScreen(
                                     title = "Favoritos",
-                                    channels = favorites,
+                                    channels = visibleFavorites,
                                     onPlayChannel = { activeChannel = it },
                                     onToggleFavorite = { ch -> scope.launch { repository.toggleFavorite(ch.id, !ch.isFavorite) } },
                                     onRemoveDuplicates = { scope.launch { repository.removeDuplicates() } },
@@ -250,13 +285,15 @@ class MainActivity : ComponentActivity() {
                                     externalQuery = if (useSidebar) searchQuery else null,
                                     showCategoryFilter = false,
                                     onOpenAdmin = { navigateTo("live") },
-                                    epgPrograms = epgPrograms
+                                    epgPrograms = epgPrograms,
+                                    omittedDeadCount = (favorites.size - visibleFavorites.size).coerceAtLeast(0),
+                                    deadScanProgress = if (isScanningDead) deadScanProgress else null
                                 )
                                 "history" -> {
                                     val historyIds = history.map { it.channelId }.toSet()
                                     ChannelListScreen(
                                         title = "Historial",
-                                        channels = channels.filter { it.id in historyIds },
+                                        channels = visibleChannels.filter { it.id in historyIds },
                                         onPlayChannel = { activeChannel = it },
                                         onToggleFavorite = { ch -> scope.launch { repository.toggleFavorite(ch.id, !ch.isFavorite) } },
                                         onRemoveDuplicates = { scope.launch { repository.removeDuplicates() } },
@@ -269,7 +306,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 "categories" -> ChannelListScreen(
                                     title = "Categorías",
-                                    channels = channels,
+                                    channels = visibleChannels,
                                     onPlayChannel = { activeChannel = it },
                                     onToggleFavorite = { ch -> scope.launch { repository.toggleFavorite(ch.id, !ch.isFavorite) } },
                                     onRemoveDuplicates = { scope.launch { repository.removeDuplicates() } },
@@ -277,10 +314,12 @@ class MainActivity : ComponentActivity() {
                                     externalQuery = if (useSidebar) searchQuery else null,
                                     showCategoryFilter = true,
                                     onOpenAdmin = { navigateTo("admin") },
-                                    epgPrograms = epgPrograms
+                                    epgPrograms = epgPrograms,
+                                    omittedDeadCount = omittedDeadCount,
+                                    deadScanProgress = if (isScanningDead) deadScanProgress else null
                                 )
                                 "epg" -> EpgGuideScreen(
-                                    channels = channels,
+                                    channels = visibleChannels,
                                     programs = epgPrograms,
                                     onPlayChannel = { activeChannel = it },
                                     onOpenAdmin = { navigateTo("admin") },
@@ -298,7 +337,18 @@ class MainActivity : ComponentActivity() {
                                         appSettings = next
                                         saveAppSettings(this@MainActivity, next)
                                     },
-                                    onBack = { navigateTo("live") }
+                                    onBack = { navigateTo("live") },
+                                    deadCount = deadUrls.size,
+                                    isScanningDead = isScanningDead,
+                                    scanProgressLabel = deadScanProgress,
+                                    onScanDeadNow = {
+                                        scope.launch {
+                                            DeadChannelFilter.scanChannels(this@MainActivity, channels, forceRescan = true)
+                                        }
+                                    },
+                                    onRestoreDeadChannels = {
+                                        DeadChannelFilter.clearAll(this@MainActivity)
+                                    }
                                 )
                             }
                         }
