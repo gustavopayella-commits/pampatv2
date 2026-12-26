@@ -77,7 +77,9 @@ fun PlayerScreen(
     epgPrograms: List<EpgProgramEntity> = emptyList(),
     preferredEngine: EnginePreference = EnginePreference.AUTO,
     decoderPreference: DecoderPreference = DecoderPreference.AUTO,
-    allowFailover: Boolean = true
+    allowFailover: Boolean = true,
+    onMarkChannelDead: ((ChannelEntity) -> Unit)? = null,
+    onMarkChannelAlive: ((ChannelEntity) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val engine = remember { UniversalPlayerEngine(context) }
@@ -108,6 +110,13 @@ fun PlayerScreen(
     LaunchedEffect(controlsVisibleTick) {
         if (controlsVisibleTick > 0) {
             showTechInfo = !showTechInfo
+        }
+    }
+
+    LaunchedEffect(channel.id, telemetry.isDeadStream, telemetry.isPlaying) {
+        when {
+            telemetry.isDeadStream -> onMarkChannelDead?.invoke(channel)
+            telemetry.isPlaying -> onMarkChannelAlive?.invoke(channel)
         }
     }
 

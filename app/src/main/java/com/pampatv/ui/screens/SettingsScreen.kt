@@ -85,6 +85,7 @@ fun loadAppSettings(context: Context, isLowRamDevice: Boolean): AppSettings {
         adaptiveQuality = prefs.getBoolean("adaptive_quality", true),
         lowRamMode = lowRamMode,
         reduceAnimations = prefs.getBoolean("reduce_animations", isLowRamDevice),
+        autoFilterDeadChannels = prefs.getBoolean("auto_filter_dead", true),
         buffer = buffer
     )
 }
@@ -98,6 +99,7 @@ fun saveAppSettings(context: Context, settings: AppSettings) {
         .putBoolean("adaptive_quality", settings.adaptiveQuality)
         .putBoolean("low_ram", settings.lowRamMode)
         .putBoolean("reduce_animations", settings.reduceAnimations)
+        .putBoolean("auto_filter_dead", settings.autoFilterDeadChannels)
         .putString("buffer_preset", settings.buffer.preset.name)
         .putInt("min_buffer_ms", settings.buffer.minBufferMs)
         .putInt("max_buffer_ms", settings.buffer.maxBufferMs)
@@ -114,7 +116,12 @@ fun SettingsScreen(
     hardware: HardwareProfile,
     settings: AppSettings,
     onUpdateSettings: (AppSettings) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    deadCount: Int = 0,
+    isScanningDead: Boolean = false,
+    scanProgressLabel: String? = null,
+    onScanDeadNow: (() -> Unit)? = null,
+    onRestoreDeadChannels: (() -> Unit)? = null
 ) {
     val buttonShape = RoundedCornerShape(12.dp)
     val cardShape = RoundedCornerShape(16.dp)
@@ -274,6 +281,14 @@ fun SettingsScreen(
                     onToggle = { onUpdateSettings(settings.copy(autoFailover = !settings.autoFailover)) }
                 )
                 SettingsCheckRow(
+                    label = "Omitir automáticamente canales caídos (404 / no abren)",
+                    checked = settings.autoFilterDeadChannels,
+                    reduceAnimations = reduceAnim,
+                    onToggle = {
+                        onUpdateSettings(settings.copy(autoFilterDeadChannels = !settings.autoFilterDeadChannels))
+                    }
+                )
+                SettingsCheckRow(
                     label = "Calidad adaptativa cuando el servidor lo permita",
                     checked = settings.adaptiveQuality,
                     reduceAnimations = reduceAnim,
@@ -302,6 +317,64 @@ fun SettingsScreen(
                     reduceAnimations = reduceAnim,
                     onToggle = { onUpdateSettings(settings.copy(reduceAnimations = !settings.reduceAnimations)) }
                 )
+                if (onScanDeadNow != null || (onRestoreDeadChannels != null && deadCount > 0)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (onScanDeadNow != null) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(38.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(PampaColors.ElectricBlue.copy(alpha = 0.16f))
+                                    .border(1.dp, PampaColors.ElectricBlue.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                                    .tvFocusBorder(
+                                        reduceAnimations = reduceAnim,
+                                        cornerRadiusDp = 10,
+                                        focusedBorderColor = PampaColors.ElectricBlue,
+                                        highlightBackground = true
+                                    )
+                                    .clickable(enabled = !isScanningDead) { onScanDeadNow() }
+                                    .padding(horizontal = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (isScanningDead) scanProgressLabel ?: "Analizando..." else "Reanalizar canales",
+                                    color = PampaColors.ElectricBlue,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        if (onRestoreDeadChannels != null && deadCount > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(38.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(PampaColors.DeepBlack)
+                                    .border(1.dp, PampaColors.BorderHairline, RoundedCornerShape(10.dp))
+                                    .tvFocusBorder(reduceAnimations = reduceAnim, cornerRadiusDp = 10, highlightBackground = true)
+                                    .clickable { onRestoreDeadChannels() }
+                                    .padding(horizontal = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Restaurar ($deadCount)",
+                                    color = PampaColors.TextPrimary,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 

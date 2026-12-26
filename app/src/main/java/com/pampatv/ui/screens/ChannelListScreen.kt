@@ -111,7 +111,9 @@ fun ChannelListScreen(
     syncStatusMessage: String? = null,
     isSyncing: Boolean = false,
     onRetrySync: (() -> Unit)? = null,
-    epgPrograms: List<EpgProgramEntity> = emptyList()
+    epgPrograms: List<EpgProgramEntity> = emptyList(),
+    omittedDeadCount: Int = 0,
+    deadScanProgress: String? = null
 ) {
     var localQuery by remember { mutableStateOf("") }
     val activeQuery = externalQuery ?: localQuery
@@ -183,8 +185,13 @@ fun ChannelListScreen(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                val countSummary = buildString {
+                    append("${filtered.size} elementos disponibles")
+                    if (omittedDeadCount > 0) append(" · $omittedDeadCount caídos omitidos")
+                    if (!deadScanProgress.isNullOrBlank()) append(" · $deadScanProgress")
+                }
                 Text(
-                    text = "${filtered.size} elementos disponibles",
+                    text = countSummary,
                     color = PampaColors.TextMuted,
                     fontSize = 12.sp
                 )
@@ -225,8 +232,13 @@ fun ChannelListScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        val wideCountSummary = buildString {
+                            append("${filtered.size} elementos disponibles")
+                            if (omittedDeadCount > 0) append(" · $omittedDeadCount caídos omitidos")
+                            if (!deadScanProgress.isNullOrBlank()) append(" · $deadScanProgress")
+                        }
                         Text(
-                            text = "${filtered.size} elementos disponibles",
+                            text = wideCountSummary,
                             color = PampaColors.TextMuted,
                             fontSize = 13.sp,
                             maxLines = 1,
