@@ -102,6 +102,19 @@ class XtreamClient(
         }
     }
 
+    private fun probeHttpStatus(url: String): Int = runCatching {
+        val probeClient = okHttp.newBuilder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(5, TimeUnit.SECONDS)
+            .build()
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", "VLC/3.0.20 LibVLC/3.0.20")
+            .header("Accept", "*/*")
+            .build()
+        probeClient.newCall(request).execute().use { it.code }
+    }.getOrDefault(0)
+
     private fun convertPlayerApiJsonToM3u(
         base: String,
         encUser: String,
@@ -109,9 +122,9 @@ class XtreamClient(
         streamsJson: String,
         categoriesJson: String?
     ): String? {
-        return runCatching {
-            val catMap = mutableMapOf<String, String>()
-            if (!categoriesJson.isNullOrBlank() && categoriesJson.trimStart().startsWith("[")) {
+        val catMap = mutableMapOf<String, String>()
+        if (!categoriesJson.isNullOrBlank() && categoriesJson.trimStart().startsWith("[")) {
+            runCatching {
                 val cats = org.json.JSONArray(categoriesJson)
                 for (i in 0 until cats.length()) {
                     val obj = cats.optJSONObject(i) ?: continue
@@ -120,23 +133,68 @@ class XtreamClient(
                     if (id.isNotBlank() && name.isNotBlank()) catMap[id] = name
                 }
             }
-            val arr = org.json.JSONArray(streamsJson)
-            if (arr.length() == 0) return null
-            val sb = StringBuilder("#EXTM3U\n")
-            for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
-                val id = obj.optString("stream_id").ifBlank { obj.optString("id") }
-                if (id.isBlank()) continue
-                val name = obj.optString("name", "Canal $id").replace(Regex("[\r\n\"]"), " ").trim()
-                val logo = obj.optString("stream_icon", "").replace(Regex("[\r\n\"]"), " ").trim()
-                val tvgId = obj.optString("epg_channel_id", "").replace(Regex("[\r\n\"]"), " ").trim()
-                val cat = (catMap[obj.optString("category_id")] ?: obj.optString("category_name", "TV en vivo"))
-                    .replace(Regex("[\r\n\"]"), " ").trim()
-                sb.append("#EXTINF:-1 tvg-id=\"$tvgId\" tvg-logo=\"$logo\" group-title=\"$cat\",$name\n")
-                sb.append("$base/live/$encUser/$encPass/${URLEncoder.encode(id, "UTF-8")}.m3u8\n")
+        }
+        val arr = runCatching { org.json.JSONArray(streamsJson) }.getOrNull() ?: return null
+        if (arr.length() == 0) return null
+
+        var firstMissingId = ""
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val direct = obj.optString("direct_source", "").trim()
+            val urlField = obj.optString("url", "").trim()
+            val hasDirect = direct.startsWith("http://", true) || direct.startsWith("https://", true) ||
+                urlField.startsWith("http://", true) || urlField.startsWith("https://", true)
+            if (!hasDirect && firstMissingId.isBlank()) {
+                firstMissingId = obj.optString("stream_id").ifBlank { obj.optString("id") }
+                break
             }
-            sb.toString()
-        }.getOrNull()
+        }
+
+        var preferredExt = "m3u8"
+        var skipMissingUrls = false
+        if (firstMissingId.isNotBlank()) {
+            val encFirst = URLEncoder.encode(firstMissingId, "UTF-8")
+            val m3u8Code = probeHttpStatus("$base/live/$encUser/$encPass/$encFirst.m3u8")
+            if (m3u8Code == 404 || m3u8Code == 400 || m3u8Code == 405) {
+                val tsCode = probeHttpStatus("$base/live/$encUser/$encPass/$encFirst.ts")
+                if (tsCode in 200..399) {
+                    preferredExt = "ts"
+                } else if (tsCode == 404 || tsCode == 400 || tsCode == 405) {
+                    skipMissingUrls = true
+                }
+            }
+        }
+
+        val sb = StringBuilder("#EXTM3U\n")
+        var addedCount = 0
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val id = obj.optString("stream_id").ifBlank { obj.optString("id") }
+            if (id.isBlank()) continue
+            val direct = obj.optString("direct_source", "").trim()
+            val urlField = obj.optString("url", "").trim()
+            val embeddedUrl = when {
+                direct.startsWith("http://", true) || direct.startsWith("https://", true) -> direct
+                urlField.startsWith("http://", true) || urlField.startsWith("https://", true) -> urlField
+                else -> ""
+            }
+            if (embeddedUrl.isBlank() && skipMissingUrls) continue
+            val name = obj.optString("name", "Canal $id").replace(Regex("[\r\n\"]"), " ").trim()
+            val logo = obj.optString("stream_icon", "").replace(Regex("[\r\n\"]"), " ").trim()
+            val tvgId = obj.optString("epg_channel_id", "").replace(Regex("[\r\n\"]"), " ").trim()
+            val cat = (catMap[obj.optString("category_id")] ?: obj.optString("category_name", "TV en vivo"))
+                .replace(Regex("[\r\n\"]"), " ").trim()
+            val resolvedUrl = embeddedUrl.ifBlank {
+                "$base/live/$encUser/$encPass/${URLEncoder.encode(id, "UTF-8")}.$preferredExt"
+            }
+            sb.append("#EXTINF:-1 tvg-id=\"$tvgId\" tvg-logo=\"$logo\" group-title=\"$cat\",$name\n")
+            sb.append("$resolvedUrl\n")
+            addedCount++
+        }
+        if (addedCount == 0 && skipMissingUrls) {
+            error("El servidor entregó ${arr.length()} canales pero no publica enlaces de reproducción estándar (.m3u8 / .ts devuelven HTTP 404). Ese proveedor solo reproduce dentro de su propia app oficial.")
+        }
+        return if (addedCount > 0) sb.toString() else null
     }
 
     private fun executeText(url: String, userAgent: String = "VLC/3.0.20 LibVLC/3.0.20"): Result<String> = runCatching {
