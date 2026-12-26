@@ -28,6 +28,7 @@ data class AppSettings(
     val adaptiveQuality: Boolean = true,
     val lowRamMode: Boolean = false,
     val reduceAnimations: Boolean = false,
+    val autoFilterDeadChannels: Boolean = true,
     val buffer: BufferProfile = SmartConnectionManager.presetProfile(BufferPreset.BALANCED, false)
 )
 
