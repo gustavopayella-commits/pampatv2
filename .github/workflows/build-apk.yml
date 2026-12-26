@@ -52,6 +52,45 @@ jobs:
           set -o pipefail
           "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
+      - name: Verificar archivos Kotlin duplicados
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+
+          root = "app/src"
+          if not os.path.isdir(root):
+              print(f"ERROR: No se encontró la carpeta {root}")
+              sys.exit(1)
+
+          decls = {}
+          kt_files = []
+          for dp, _, fns in os.walk(root):
+              for fn in sorted(fns):
+                  if fn.endswith(".kt"):
+                      path = os.path.join(dp, fn)
+                      kt_files.append(path)
+                      with open(path, "r", encoding="utf-8", errors="ignore") as f:
+                          txt = f.read()
+                      pkg_m = re.search(r"^\s*package\s+([\w.]+)", txt, re.M)
+                      pkg = pkg_m.group(1) if pkg_m else "<sin-paquete>"
+                      for m in re.finditer(r"^\s*(?:abstract\s+|data\s+|sealed\s+|open\s+|enum\s+)?(class|interface|object)\s+(\w+)", txt, re.M):
+                          key = f"{pkg}.{m.group(2)}"
+                          decls.setdefault(key, []).append(path)
+
+          dups = {k: v for k, v in decls.items() if len(v) > 1}
+          print(f"Archivos Kotlin revisados en {root}: {len(kt_files)}")
+          if dups:
+              print("ERROR: Se encontraron clases/interfaces/objetos DUPLICADOS en el repositorio:")
+              for key, paths in sorted(dups.items()):
+                  print(f"  - {key}:")
+                  for p in paths:
+                      print(f"      * {p}")
+              print("Borra la copia duplicada en GitHub y vuelve a compilar.")
+              sys.exit(1)
+          print("OK: Sin clases Kotlin duplicadas.")
+          PY
+
       - name: Configurar Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -59,7 +98,7 @@ jobs:
 
       - name: Compilar APK Debug Universal (ARM64 / ARMv7 / x86 / x86_64)
         run: |
-          gradle --no-daemon --stacktrace :app:assembleDebug
+          gradle --no-daemon --stacktrace --no-build-cache :app:clean :app:assembleDebug
 
       - name: Subir PaMpA-TV Debug APK Universal
         uses: actions/upload-artifact@v4
@@ -89,7 +128,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          gradle --no-daemon --stacktrace :app:assembleRelease
+          gradle --no-daemon --stacktrace --no-build-cache :app:assembleRelease
 
       - name: Subir PaMpA-TV Release APK Universal
         if: ${{ github.event.inputs.build_release == 'true' && steps.decode_keystore.outputs.ready == 'true' }}
