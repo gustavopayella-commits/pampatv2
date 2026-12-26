@@ -20,7 +20,13 @@ object M3uParser {
         val match = urlPrefixRegex.find(cleaned) ?: return false
         val scheme = match.groupValues[1].lowercase()
         val authority = match.groupValues[2]
-        return scheme in allowedSchemes && authority.isNotBlank() && !authority.startsWith(":")
+        val host = authority.substringBefore(':').lowercase()
+        return scheme in allowedSchemes &&
+            authority.isNotBlank() &&
+            !authority.startsWith(":") &&
+            host.isNotBlank() &&
+            host != "0.0.0.0" &&
+            !host.contains("errors.infinityfree.net")
     }
 
     private fun splitPipeHeaders(rawUrl: String): Triple<String, String?, String?> {
