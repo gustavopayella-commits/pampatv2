@@ -543,9 +543,7 @@ private fun DemoChannelCard(
                 trackChildrenFocus = true
             )
             .focusProperties {
-                onEnter = {
-                    runCatching { playFocus.requestFocus() }
-                }
+                enter = { playFocus }
             }
             .focusGroup()
             .clip(cardShape)
