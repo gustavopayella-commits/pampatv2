@@ -3,6 +3,7 @@ package com.pampatv.player.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,8 +47,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -514,6 +519,7 @@ fun ChannelListScreen(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun DemoChannelCard(
     channel: ChannelEntity,
@@ -522,6 +528,7 @@ private fun DemoChannelCard(
     onToggleFavorite: () -> Unit
 ) {
     val cardShape = RoundedCornerShape(16.dp)
+    val playFocus = remember { FocusRequester() }
     val bgBrush = Brush.verticalGradient(
         colors = listOf(Color(0xDF0E141E), Color(0xDF090D14))
     )
@@ -535,6 +542,12 @@ private fun DemoChannelCard(
                 highlightBackground = true,
                 trackChildrenFocus = true
             )
+            .focusProperties {
+                onEnter = {
+                    runCatching { playFocus.requestFocus() }
+                }
+            }
+            .focusGroup()
             .clip(cardShape)
             .background(bgBrush)
             .padding(14.dp),
@@ -624,11 +637,12 @@ private fun DemoChannelCard(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
                 modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(playFocus)
                     .tvFocusBorder(
                         cornerRadiusDp = 10,
                         focusedBorderColor = Color.White,
@@ -637,7 +651,8 @@ private fun DemoChannelCard(
                     .clip(RoundedCornerShape(10.dp))
                     .background(PampaColors.NeonGreen)
                     .clickable { onPlay() }
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
@@ -655,6 +670,8 @@ private fun DemoChannelCard(
                     maxLines = 1
                 )
             }
+
+            Spacer(modifier = Modifier.width(10.dp))
 
             Box(
                 modifier = Modifier
