@@ -47,6 +47,7 @@ import okhttp3.OkHttpClient
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer as VlcMediaPlayer
+import org.videolan.libvlc.interfaces.IMedia
 import org.videolan.libvlc.util.VLCVideoLayout
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -813,7 +814,7 @@ class UniversalPlayerEngine(private val context: Context) {
                         }
                     }
                     VlcMediaPlayer.Event.ESAdded -> {
-                        if (event.esChangedType == Media.Track.Type.Audio) {
+                        if (event.esChangedType == IMedia.Track.Type.Audio) {
                             mainHandler.post {
                                 if (sessionId != sessionCounter) return@post
                                 scheduleVlcAudioTrackCheck(sessionId, 250L)
