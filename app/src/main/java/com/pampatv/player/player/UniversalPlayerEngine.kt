@@ -47,6 +47,8 @@ import okhttp3.OkHttpClient
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer as VlcMediaPlayer
+import org.videolan.libvlc.util.VLCVideoLayout
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 enum class ActiveEngine { MEDIA3, EXOPLAYER_CLASSIC, LIBVLC }
@@ -75,6 +77,9 @@ class UniversalPlayerEngine(private val context: Context) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val sharedConnectionPool = ConnectionPool(4, 2, TimeUnit.MINUTES)
+    private val vlcReleaseExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "pampatv-vlc-release").apply { isDaemon = true }
+    }
 
     private var currentUrl: String = ""
     private var currentUserAgent: String? = null
@@ -87,6 +92,15 @@ class UniversalPlayerEngine(private val context: Context) {
     private var pendingReconnectRunnable: Runnable? = null
     private var stabilityResetRunnable: Runnable? = null
     private var audioWatchdogRunnable: Runnable? = null
+    private var vlcAudioCheckRunnable: Runnable? = null
+    private var vlcPlayFallbackRunnable: Runnable? = null
+    private var vlcWatchdogRunnable: Runnable? = null
+    private var pendingVlcPlaySessionId: Long = 0L
+    private var vlcSurfaceAttachedSessionId: Long = 0L
+    @Volatile private var lastVlcTimeProgressMs: Long = 0L
+    @Volatile private var vlcHasStartedPlaying: Boolean = false
+    private var lastVlcBufferingUiPostMs: Long = 0L
+    private var lastVlcPostedBufferingState: Boolean? = null
 
     var exoPlayer: ExoPlayer? = null
         private set
@@ -150,6 +164,12 @@ class UniversalPlayerEngine(private val context: Context) {
         stabilityResetRunnable = null
         audioWatchdogRunnable?.let { mainHandler.removeCallbacks(it) }
         audioWatchdogRunnable = null
+        vlcAudioCheckRunnable?.let { mainHandler.removeCallbacks(it) }
+        vlcAudioCheckRunnable = null
+        vlcPlayFallbackRunnable?.let { mainHandler.removeCallbacks(it) }
+        vlcPlayFallbackRunnable = null
+        vlcWatchdogRunnable?.let { mainHandler.removeCallbacks(it) }
+        vlcWatchdogRunnable = null
     }
 
     private fun scheduleStabilityReset(sessionId: Long) {
@@ -663,49 +683,161 @@ class UniversalPlayerEngine(private val context: Context) {
             }
     }
 
+    private fun scheduleVlcAudioTrackCheck(sessionId: Long, delayMs: Long) {
+        vlcAudioCheckRunnable?.let { mainHandler.removeCallbacks(it) }
+        val task = Runnable {
+            if (sessionId != sessionCounter) return@Runnable
+            val vp = vlcPlayer ?: return@Runnable
+            runCatching {
+                vp.setVolume(100)
+                if (vp.audioTrack < 0) {
+                    val firstValidAudio = vp.audioTracks?.firstOrNull { it.id >= 0 }?.id
+                    if (firstValidAudio != null) {
+                        vp.setAudioTrack(firstValidAudio)
+                    }
+                }
+            }
+        }
+        vlcAudioCheckRunnable = task
+        mainHandler.postDelayed(task, delayMs)
+    }
+
+    private fun scheduleVlcWatchdog(sessionId: Long) {
+        vlcWatchdogRunnable?.let { mainHandler.removeCallbacks(it) }
+        val task = object : Runnable {
+            override fun run() {
+                if (sessionId != sessionCounter || _telemetry.value.activeEngine != ActiveEngine.LIBVLC) return
+                val idleMs = System.currentTimeMillis() - lastVlcTimeProgressMs
+                val stallLimitMs = if (vlcHasStartedPlaying) 9_500L else 12_500L
+                if (idleMs > stallLimitMs) {
+                    scheduleAutoReconnect(
+                        targetEngine = ActiveEngine.LIBVLC,
+                        sessionId = sessionId,
+                        fallbackErrorMessage = "LibVLC: el flujo se detuvo o no responde.",
+                        markDeadOnExhaust = _telemetry.value.failoverTriggered
+                    )
+                    return
+                }
+                mainHandler.postDelayed(this, 2500L)
+            }
+        }
+        vlcWatchdogRunnable = task
+        mainHandler.postDelayed(task, 3000L)
+    }
+
+    fun attachVlcLayout(layout: VLCVideoLayout, targetPlayer: VlcMediaPlayer?, sessionId: Long) {
+        if (targetPlayer == null || targetPlayer !== vlcPlayer || sessionId != sessionCounter) return
+        if (vlcSurfaceAttachedSessionId != sessionId) {
+            runCatching { targetPlayer.detachViews() }
+            runCatching { targetPlayer.attachViews(layout, null, true, false) }
+            vlcSurfaceAttachedSessionId = sessionId
+        }
+        if (pendingVlcPlaySessionId == sessionId) {
+            pendingVlcPlaySessionId = 0L
+            vlcPlayFallbackRunnable?.let { mainHandler.removeCallbacks(it) }
+            vlcPlayFallbackRunnable = null
+            runCatching { targetPlayer.play() }
+        }
+    }
+
+    fun detachVlcLayout(targetPlayer: VlcMediaPlayer?) {
+        if (targetPlayer == null || targetPlayer !== vlcPlayer) return
+        runCatching { targetPlayer.detachViews() }
+        vlcSurfaceAttachedSessionId = 0L
+    }
+
     private fun startLibVlc(url: String, buffer: BufferProfile, hwDecode: Boolean, sessionId: Long) {
-        val cacheMs = maxOf(buffer.minBufferMs, 5500).coerceIn(5500, 15000)
+        val vlcCacheMs = (buffer.playbackStartMs + 500).coerceIn(2000, 4500)
+        val effectiveHwDecode = if (autoReconnectAttempts >= 2) false else hwDecode
         val options = arrayListOf(
-            "--network-caching=$cacheMs",
-            "--live-caching=$cacheMs",
-            "--file-caching=$cacheMs",
-            "--tcp-caching=$cacheMs",
-            "--sout-mux-caching=2500",
+            "--network-caching=$vlcCacheMs",
+            "--live-caching=$vlcCacheMs",
             "--http-reconnect",
-            "--clock-jitter=400",
+            "--clock-jitter=0",
+            "--clock-synchro=0",
             "--drop-late-frames",
-            "--skip-frames",
+            "--no-mediacodec-dr",
+            "--no-stats",
+            "--no-osd",
             "--aout=android_audiotrack,opensles"
         )
-        libVlc = LibVLC(context, options)
-        vlcPlayer = VlcMediaPlayer(libVlc).apply {
+        if (!effectiveHwDecode) {
+            options.add("--avcodec-threads=2")
+        }
+
+        vlcHasStartedPlaying = false
+        lastVlcTimeProgressMs = System.currentTimeMillis()
+        lastVlcBufferingUiPostMs = 0L
+        lastVlcPostedBufferingState = null
+        vlcSurfaceAttachedSessionId = 0L
+        pendingVlcPlaySessionId = sessionId
+
+        val instance = LibVLC(context, options)
+        libVlc = instance
+        val player = VlcMediaPlayer(instance).apply {
             setEventListener { event ->
                 when (event.type) {
-                    VlcMediaPlayer.Event.Playing -> mainHandler.post {
-                        if (sessionId != sessionCounter) return@post
-                        runCatching {
-                            setVolume(100)
-                            if (audioTrack < 0) {
-                                val firstValidAudio = audioTracks?.firstOrNull { it.id >= 0 }?.id
-                                if (firstValidAudio != null) {
-                                    setAudioTrack(firstValidAudio)
-                                }
+                    VlcMediaPlayer.Event.Playing -> {
+                        lastVlcTimeProgressMs = System.currentTimeMillis()
+                        mainHandler.post {
+                            if (sessionId != sessionCounter) return@post
+                            vlcHasStartedPlaying = true
+                            lastVlcPostedBufferingState = false
+                            _telemetry.value = _telemetry.value.copy(
+                                isPlaying = true,
+                                isBuffering = false,
+                                errorMessage = null
+                            )
+                            scheduleStabilityReset(sessionId)
+                            scheduleVlcAudioTrackCheck(sessionId, 450L)
+                        }
+                    }
+                    VlcMediaPlayer.Event.TimeChanged -> {
+                        lastVlcTimeProgressMs = System.currentTimeMillis()
+                        if (_telemetry.value.isBuffering || !_telemetry.value.isPlaying) {
+                            mainHandler.post {
+                                if (sessionId != sessionCounter) return@post
+                                vlcHasStartedPlaying = true
+                                lastVlcPostedBufferingState = false
+                                _telemetry.value = _telemetry.value.copy(
+                                    isPlaying = true,
+                                    isBuffering = false,
+                                    errorMessage = null
+                                )
                             }
                         }
-                        _telemetry.value = _telemetry.value.copy(
-                            isPlaying = true,
-                            isBuffering = false,
-                            errorMessage = null
-                        )
-                        scheduleStabilityReset(sessionId)
+                    }
+                    VlcMediaPlayer.Event.Vout -> {
+                        if (event.voutCount > 0) {
+                            lastVlcTimeProgressMs = System.currentTimeMillis()
+                        }
+                    }
+                    VlcMediaPlayer.Event.ESAdded -> {
+                        if (event.esChangedType == Media.Track.Type.Audio) {
+                            mainHandler.post {
+                                if (sessionId != sessionCounter) return@post
+                                scheduleVlcAudioTrackCheck(sessionId, 250L)
+                            }
+                        }
                     }
                     VlcMediaPlayer.Event.Buffering -> {
                         val bufferingPct = event.buffering
-                        mainHandler.post {
-                            if (sessionId != sessionCounter) return@post
-                            _telemetry.value = _telemetry.value.copy(
-                                isBuffering = bufferingPct < 99f
-                            )
+                        val isNowBuffering = bufferingPct < 99f
+                        if (!isNowBuffering) {
+                            lastVlcTimeProgressMs = System.currentTimeMillis()
+                        }
+                        val now = System.currentTimeMillis()
+                        if (lastVlcPostedBufferingState != isNowBuffering || now - lastVlcBufferingUiPostMs >= 350L) {
+                            lastVlcBufferingUiPostMs = now
+                            lastVlcPostedBufferingState = isNowBuffering
+                            mainHandler.post {
+                                if (sessionId != sessionCounter) return@post
+                                if (_telemetry.value.isBuffering != isNowBuffering) {
+                                    _telemetry.value = _telemetry.value.copy(
+                                        isBuffering = isNowBuffering
+                                    )
+                                }
+                            }
                         }
                     }
                     VlcMediaPlayer.Event.EndReached -> mainHandler.post {
@@ -728,14 +860,11 @@ class UniversalPlayerEngine(private val context: Context) {
                     }
                 }
             }
-            val media = Media(libVlc, Uri.parse(url)).apply {
-                setHWDecoderEnabled(hwDecode, false)
-                addOption(":network-caching=$cacheMs")
-                addOption(":live-caching=$cacheMs")
-                addOption(":tcp-caching=$cacheMs")
-                addOption(":clock-jitter=400")
+            val media = Media(instance, Uri.parse(url)).apply {
+                setHWDecoderEnabled(effectiveHwDecode, false)
+                addOption(":network-caching=$vlcCacheMs")
+                addOption(":live-caching=$vlcCacheMs")
                 addOption(":http-reconnect")
-                addOption(":http-continuous")
                 addOption(":audio-language=es,spa,en,und")
                 val ua = currentUserAgent?.takeIf { it.isNotBlank() } ?: "VLC/3.0.20 LibVLC/3.0.20"
                 addOption(":http-user-agent=$ua")
@@ -745,8 +874,19 @@ class UniversalPlayerEngine(private val context: Context) {
             }
             this.media = media
             media.release()
-            play()
         }
+        vlcPlayer = player
+        scheduleVlcWatchdog(sessionId)
+
+        // Fallback por si el AndroidView demora en montarse en Compose
+        val playFallback = Runnable {
+            if (sessionId == sessionCounter && vlcPlayer === player && pendingVlcPlaySessionId == sessionId) {
+                pendingVlcPlaySessionId = 0L
+                runCatching { player.play() }
+            }
+        }
+        vlcPlayFallbackRunnable = playFallback
+        mainHandler.postDelayed(playFallback, 350L)
     }
 
     private fun restartEngineInternal(target: ActiveEngine, failover: Boolean, retryCount: Int) {
@@ -777,18 +917,25 @@ class UniversalPlayerEngine(private val context: Context) {
 
     fun release() {
         cancelScheduledTasks()
+        pendingVlcPlaySessionId = 0L
+        vlcSurfaceAttachedSessionId = 0L
         exoPlayer?.release()
         exoPlayer = null
         classicExoPlayer?.release()
         classicExoPlayer = null
-        vlcPlayer?.let { vp ->
-            runCatching { vp.setEventListener(null) }
-            runCatching { vp.detachViews() }
-            runCatching { vp.stop() }
-            runCatching { vp.release() }
-        }
+
+        val oldVlcPlayer = vlcPlayer
+        val oldLibVlc = libVlc
         vlcPlayer = null
-        libVlc?.let { lv -> runCatching { lv.release() } }
         libVlc = null
+        if (oldVlcPlayer != null || oldLibVlc != null) {
+            runCatching { oldVlcPlayer?.setEventListener(null) }
+            runCatching { oldVlcPlayer?.detachViews() }
+            vlcReleaseExecutor.execute {
+                runCatching { oldVlcPlayer?.stop() }
+                runCatching { oldVlcPlayer?.release() }
+                runCatching { oldLibVlc?.release() }
+            }
+        }
     }
 }
