@@ -1,5 +1,3 @@
-
-
 package com.pampatv.player.ui.screens
 
 import android.view.ViewGroup
@@ -251,14 +249,22 @@ fun PlayerScreen(
         } else if (telemetry.activeEngine == ActiveEngine.LIBVLC && engine.vlcPlayer != null) {
             key(telemetry.sessionId) {
                 val activeVlc = engine.vlcPlayer
+                val activeSession = telemetry.sessionId
                 AndroidView(
                     factory = { ctx ->
                         VLCVideoLayout(ctx).apply {
-                            runCatching { activeVlc?.attachViews(this, null, false, false) }
+                            layoutParams = FrameLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
+                            engine.attachVlcLayout(this, activeVlc, activeSession)
                         }
                     },
+                    update = { view ->
+                        engine.attachVlcLayout(view, activeVlc, activeSession)
+                    },
                     onRelease = {
-                        runCatching { activeVlc?.detachViews() }
+                        engine.detachVlcLayout(activeVlc)
                     },
                     modifier = Modifier.fillMaxSize()
                 )
