@@ -98,7 +98,7 @@ jobs:
 
       - name: Restaurar recursos res/ desde ZIP (si existe)
         run: |
-          if [ -f pampatv-res.zip ]; then
+          if [ -f pampatv-resv1.zip ]; then
             mkdir -p app/src/main/res
             unzip -o pampatv-res.zip -d app/src/main/res
           fi
