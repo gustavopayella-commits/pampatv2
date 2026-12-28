@@ -100,7 +100,7 @@ jobs:
         run: |
           if [ -f pampatv-resv1.zip ]; then
             mkdir -p app/src/main/res
-            unzip -o pampatv-res.zip -d app/src/main/res
+            unzip -o pampatv-resv1.zip -d app/src/main/res
           fi
 
       - name: Compilar APK Debug Universal (ARM64 / ARMv7 / x86 / x86_64)
