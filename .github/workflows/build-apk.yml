@@ -28,6 +28,72 @@ jobs:
       - name: Clonar repositorio
         uses: actions/checkout@v4
 
+      - name: Descomprimir pampatv-resv1.zip (proyecto Android completo)
+        shell: bash
+        run: |
+          shopt -s nullglob
+          ZIPS=("pampatv-resv1.zip" "pampatv-resv1 .zip" pampatv-resv1*.zip)
+          FOUND_ZIP=""
+          for z in "${ZIPS[@]}"; do
+            if [ -f "$z" ]; then
+              FOUND_ZIP="$z"
+              break
+            fi
+          done
+
+          if [ -n "$FOUND_ZIP" ]; then
+            echo "Descomprimiendo: $FOUND_ZIP"
+            if [ -f app/debug.keystore ]; then
+              cp app/debug.keystore /tmp/backup-debug.keystore
+            fi
+
+            rm -rf /tmp/pampatv_unpack
+            mkdir -p /tmp/pampatv_unpack
+            unzip -qo "$FOUND_ZIP" -d /tmp/pampatv_unpack
+
+            # Detectar carpeta raíz del proyecto Android (directa o dentro de android-project/)
+            SRC_ROOT=""
+            if [ -f /tmp/pampatv_unpack/app/build.gradle.kts ]; then
+              SRC_ROOT="/tmp/pampatv_unpack"
+            elif [ -f /tmp/pampatv_unpack/android-project/app/build.gradle.kts ]; then
+              SRC_ROOT="/tmp/pampatv_unpack/android-project"
+            else
+              MATCH=$(find /tmp/pampatv_unpack -maxdepth 3 -path "*/app/build.gradle.kts" | head -n 1 || true)
+              if [ -n "$MATCH" ]; then
+                SRC_ROOT=$(dirname "$(dirname "$MATCH")")
+              fi
+            fi
+
+            if [ -z "$SRC_ROOT" ]; then
+              echo "ERROR: $FOUND_ZIP no contiene un proyecto Android (no se encontró app/build.gradle.kts)."
+              echo "Contenido en la raíz del ZIP:"
+              ls -la /tmp/pampatv_unpack
+              exit 1
+            fi
+
+            echo "Proyecto Android detectado en: $SRC_ROOT"
+            rm -rf app/src
+            mkdir -p app
+            cp -rf "$SRC_ROOT/app/." app/
+            for f in build.gradle.kts settings.gradle.kts gradle.properties; do
+              if [ -f "$SRC_ROOT/$f" ]; then
+                cp -f "$SRC_ROOT/$f" "./$f"
+              fi
+            done
+            if [ -d "$SRC_ROOT/gradle" ]; then
+              rm -rf gradle
+              cp -rf "$SRC_ROOT/gradle" ./gradle
+            fi
+
+            # Conservar firma fija debug.keystore si el ZIP no la traía
+            if [ ! -f app/debug.keystore ] && [ -f /tmp/backup-debug.keystore ]; then
+              cp /tmp/backup-debug.keystore app/debug.keystore
+            fi
+          fi
+
+          # Limpiar cualquier archivo web colado dentro de res/
+          rm -rf app/src/main/res/src
+
       - name: Configurar Java 17 (Temurin)
         uses: actions/setup-java@v4
         with:
@@ -95,13 +161,6 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-
-      - name: Restaurar recursos res/ desde ZIP (si existe)
-        run: |
-          if [ -f pampatv-resv1.zip ]; then
-            mkdir -p app/src/main/res
-            unzip -o pampatv-resv1.zip -d app/src/main/res
-          fi
 
       - name: Compilar APK Debug Universal (ARM64 / ARMv7 / x86 / x86_64)
         run: |
